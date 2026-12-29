@@ -69,3 +69,11 @@
 - 键盘盖/平板模式：折叠后停用键盘盖虚拟输入设备（Xiaomi Keyboard/Consumer/Mouse/Touch）。
 - 该改动在构建树中为未提交状态（非本次启动修复的一部分，来自 dagu 移植的键盘盖适配）；
   用 `git apply patches/30-*.diff` 应用，或参考仓库 `local_manifests/dagu.xml` 说明。
+
+### 31-disable-desktop-mode.diff
+`vendor/lineage/overlay/{common,tablet}/.../config.xml` + `vendor/custom/overlay/tablet/.../config.xml`
+- 关闭 Android 17 桌面窗口化（自由窗口/桌面模式）：`config_isDesktopModeSupported=false`、
+  `config_canInternalDisplayHostDesktops=false`，应用默认全屏（普通平板界面）。
+- 说明：开发者选项里的桌面模式开关在本版是空实现（`DesktopModeFlags` ToggleOverride 被 stub）；
+  user 构建下 `device_config put` 被拒；`FrameworkResOverlayDagu` RRO（pri 13）低于自动生成的 product RRO（pri 16），
+  故改静态 overlay 源并重建 system/product/vbmeta_system 生效。

@@ -1,0 +1,38 @@
+# vendor/lineage overlay changes (commit 65811c9f)
+diff --git a/overlay/common/frameworks/base/core/res/res/values/config.xml b/overlay/common/frameworks/base/core/res/res/values/config.xml
+index e45b30ff..f9dc394e 100644
+--- a/overlay/common/frameworks/base/core/res/res/values/config.xml
++++ b/overlay/common/frameworks/base/core/res/res/values/config.xml
+@@ -87,7 +87,7 @@
+     <bool name="config_battery_percentage_setting_available">false</bool>
+ 
+     <!-- Whether desktop mode is supported on the current device  -->
+-    <bool name="config_isDesktopModeSupported">true</bool>
++    <bool name="config_isDesktopModeSupported">false</bool>
+ 
+     <!-- List of packages that can use the Conversation space for their category messages
+     notifications until they target R -->
+diff --git a/overlay/tablet/frameworks/base/core/res/res/values/config.xml b/overlay/tablet/frameworks/base/core/res/res/values/config.xml
+index ef730a5c..52c916c7 100644
+--- a/overlay/tablet/frameworks/base/core/res/res/values/config.xml
++++ b/overlay/tablet/frameworks/base/core/res/res/values/config.xml
+@@ -19,5 +19,5 @@
+ 
+ <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+     <!-- Whether the current device's internal display can host desktop sessions.  -->
+-    <bool name="config_canInternalDisplayHostDesktops">true</bool>
++    <bool name="config_canInternalDisplayHostDesktops">false</bool>
+ </resources>
+
+# vendor/custom overlay changes (commit 53fb9af)
+diff --git a/overlay/tablet/frameworks/base/core/res/res/values/config.xml b/overlay/tablet/frameworks/base/core/res/res/values/config.xml
+index 88420e3..326fa41 100644
+--- a/overlay/tablet/frameworks/base/core/res/res/values/config.xml
++++ b/overlay/tablet/frameworks/base/core/res/res/values/config.xml
+@@ -16,5 +16,5 @@
+ -->
+ <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+     <!-- Whether the current device's internal display can host desktop sessions. -->
+-    <bool name="config_canInternalDisplayHostDesktops">true</bool>
++    <bool name="config_canInternalDisplayHostDesktops">false</bool>
+ </resources>

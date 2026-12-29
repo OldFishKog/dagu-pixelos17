@@ -101,6 +101,7 @@ Windows：`flash_all.bat --wipe` / `flash_all.bat`。
 | 卡 logo / 无 USB | 需要 bootloader 刷 `vendor_boot_a` 与 `boot_a`（本 ROM 的 boot chain 已修复 linkerconfig/netd/Camera 问题） |
 | `fastboot getvar` 卡住 | fastbootd 不支持；回 bootloader 再用，或用 `fastboot devices` |
 | adb 显示 `unauthorized` | 正常：在设备上点“允许 USB 调试”（或先在开发者选项里授权） |
+| 打开 App 变成自由窗口 / 桌面模式 | 本 ROM 默认已关闭桌面模式（见 `patches/31`）；旧镜像才会出现。若想恢复桌面模式需改 overlay 重编（`config_isDesktopModeSupported`/`config_canInternalDisplayHostDesktops` 改回 `true`） |
 
 ## 4. 从源码构建（可选）
 

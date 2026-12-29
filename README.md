@@ -44,6 +44,7 @@
 | 蓝牙 | 未测 | — |
 | 电话 / SIM | ⚠️ 可能不可用 | QPR2 不再支持很旧的 vendor radio HAL（`IRadio <1.4 is no longer supported`） |
 | 键盘盖 / 手写笔 | 未测 | 内核/框架沿用 LineageOS 24 移植时的适配 |
+| 桌面模式（自由窗口） | ✅ 已默认关闭 | Android 17 桌面窗口化默认开启，本移植改为**普通平板全屏**（见下） |
 
 ## 目录
 
@@ -55,7 +56,7 @@ dagu-pixelos17/
 ├── FBE-DEBUG-NOTES.md         ← 完整诊断报告（根因、证据、调试历程）
 ├── SHA256SUMS                 ← 最终镜像校验值
 ├── local_manifests/dagu.xml   ← PixelOS 17 repo local manifest
-├── patches/                   ← 最终源码补丁（NetBpfLoad / BpfHandler / CameraService / fstab / device tree）
+├── patches/                   ← 最终源码补丁（NetBpfLoad / BpfHandler / CameraService / fstab / device tree / 桌面模式）
 ├── fastboot/                  ← 线刷包脚本（flash_all.sh / flash_all.bat；镜像不随仓库分发）
 ├── scripts/                   ← 构建/刷机/抓日志脚本
 └── screenshots/               ← 实机截图（Setup Wizard / 主屏 / 锁屏）
@@ -63,6 +64,22 @@ dagu-pixelos17/
 
 > **线刷包**：`dagu-pixelos17-fastboot/`（本地生成，4.9GB）包含 `images/`（10 个镜像）+ `flash_all.sh/.bat` + `README.md` + `SHA256SUMS`；
 > 脚本与说明也收录在本仓库 `fastboot/` 与 [FLASH.md](FLASH.md)。镜像不随 GitHub 仓库分发（体积原因）。
+
+### 桌面模式（自由窗口）默认关闭
+
+Android 17 的桌面窗口化（desktop windowing：自由窗口 + 桌面壁纸 + 任务栏式窗口）在 PixelOS/LineageOS 平板 overlay 里
+默认开启。本移植把它**默认关闭**（应用全屏打开，回到普通平板界面）：
+
+- 改动（见 [patches/31](patches/31-disable-desktop-mode.diff)）：
+  - `vendor/lineage/overlay/common/.../config.xml`：`config_isDesktopModeSupported=false`
+  - `vendor/lineage/overlay/tablet/.../config.xml` + `vendor/custom/overlay/tablet/.../config.xml`：
+    `config_canInternalDisplayHostDesktops=false`
+- 原因：这版里开发者选项的桌面模式开关是**空实现**（`DesktopModeFlags` 的 `ToggleOverride` 逻辑被 stub，`isTrue()` 只读 aconfig 标志），
+  且是 user 构建（`adb root` / `device_config put` 被拒）→ 运行时无法关闭，只能改构建默认值。
+  （设备上 `FrameworkResOverlayDagu` RRO 优先级 13 低于自动生成的 product RRO（16），单独改 RRO 会被盖住，所以改了 overlay 源。）
+- 验证：`cmd overlay lookup android android:bool/config_isDesktopModeSupported` → `false`；打开设置等应用为
+  `mode=fullscreen`（`freeform=0`、`Desk=0`、`DesktopWallpaper=0`）。
+- 想恢复桌面模式：把上述三处改回 `true` 重新编译，或参考 `patches/31` 反着应用。
 
 ## 快速开始
 
