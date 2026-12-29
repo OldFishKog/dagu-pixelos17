@@ -50,6 +50,8 @@ dagu-pixelos17-20261228/            （构建产物目录，见仓库 README）
 
 ## 1.5 一键线刷（推荐）
 
+> ✅ **已实机验证**（2026-12-29，本机 `bash flash_all.sh` 无 `--wipe` 跑通：boot/vbmeta 系列 + system/system_ext/product/vendor/odm 全部刷入，重启后 `boot_completed=1`，用户数据保留）。
+
 线刷包目录 `dagu-pixelos17-fastboot/`（与 `images/`、`flash_all.sh`、`flash_all.bat`、`SHA256SUMS` 一起分发）：
 脚本同仓库 `fastboot/flash_all.sh`、`fastboot/flash_all.bat`。
 
