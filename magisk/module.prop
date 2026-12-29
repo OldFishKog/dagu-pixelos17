@@ -1,0 +1,6 @@
+id=dagu-zram
+name=ZRAM 交换空间 (dagu)
+version=1.0
+versionCode=1
+author=OldFish
+description=在 Magisk 里选择 zram 交换空间大小（关闭/1/2/3/4 GB），立即生效并在开机后自动应用。适用于小米平板 5 Pro 12.4 (dagu) PixelOS 17。
