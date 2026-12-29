@@ -1,0 +1,464 @@
+# device/xiaomi/dagu: zram-setup service (commit 8410cd1)
+diff --git a/Android.bp b/Android.bp
+index a18b200..d0d3fe4 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -26,3 +26,11 @@ vintf_fragment {
+     src: "configs/vintf/vendor.xiaomi.hardware.displayfeature@1.0_manifest.xml",
+     vendor: true,
+ }
++
++cc_binary {
++    name: "zram-setup",
++    vendor: true,
++    srcs: ["zram/zram-setup.c"],
++    shared_libs: ["liblog"],
++    cflags: ["-Wall"],
++}
+diff --git a/device.mk b/device.mk
+index 4eb03a5..c74d52a 100644
+--- a/device.mk
++++ b/device.mk
+@@ -36,7 +36,8 @@ TARGET_SUPPORTS_FINGERPRINT := true
+ 
+ # Rootdir
+ PRODUCT_PACKAGES += \
+-    init.dagu.rc
++    init.dagu.rc \
++    zram-setup
+ 
+ # RRO Overlays
+ PRODUCT_PACKAGES += \
+diff --git a/rootdir/etc/init.dagu.rc b/rootdir/etc/init.dagu.rc
+index 3f30ad8..f1161b2 100644
+--- a/rootdir/etc/init.dagu.rc
++++ b/rootdir/etc/init.dagu.rc
+@@ -18,9 +18,21 @@ on property:vendor.post_boot.parsed=1
+     write /proc/sys/vm/page-cluster 0
+ 
+ on property:sys.boot_completed=1
+-    # Enable ZRAM on boot_complete
++    # Configure zram swap from persist.sys.zram.size_mb (0 = disabled)
+     write /proc/sys/vm/swappiness 100
+-    write /sys/block/zram0/disksize 2147483648
++    start zram-config
++
++on property:persist.sys.zram.size_mb=*
++    # Re-apply zram whenever the "ZRAM swap size" developer option changes
++    start zram-config
++
++service zram-config /vendor/bin/zram-setup
++    class main
++    user root
++    group root
++    oneshot
++    disabled
++    seclabel u:r:zram_config:s0
+ 
+ service vendor.power-qti /vendor/bin/hw/android.hardware.power-service
+     class hal
+diff --git a/sepolicy/private/file_contexts b/sepolicy/private/file_contexts
+index d6101f2..bf14a9d 100644
+--- a/sepolicy/private/file_contexts
++++ b/sepolicy/private/file_contexts
+@@ -6,3 +6,4 @@
+ /vendor/bin/hw/vendor\.xiaomi\.hardware\.keyboardnanoapp@1\.0-client u:object_r:nanoapp_exec:s0
+ /dev/nanodev0    u:object_r:nanodev0_device:s0
+ /dev/xiaomi-touch    u:object_r:xiaomi_touch_device:s0
++/vendor/bin/zram-setup    u:object_r:zram_config_exec:s0
+diff --git a/sepolicy/private/hal_xiaomi_services.te b/sepolicy/private/hal_xiaomi_services.te
+index f536587..2fc7801 100644
+--- a/sepolicy/private/hal_xiaomi_services.te
++++ b/sepolicy/private/hal_xiaomi_services.te
+@@ -79,3 +79,29 @@ allow hal_touchfeature_xiaomi_default xiaomi_touch_device:chr_file rw_file_perms
+ 
+ # citsensorservice SSC (sensor subsystem) communication
+ allow hal_citsensorservice_xiaomi_default self:qipcrtr_socket { create bind read write setopt getopt };
++
++# zram-setup (root helper for Developer options > ZRAM swap size)
++# zram-setup: root helper that enables/disables and resizes zram0 swap
++# according to persist.sys.zram.size_mb (written by Developer options).
++
++type zram_config, domain;
++type zram_config_exec, vendor_file_type, exec_type, file_type;
++
++init_daemon_domain(zram_config)
++
++# Read persist.sys.zram.size_mb
++get_prop(zram_config, system_prop)
++
++# zram sysfs: comp_algorithm / max_comp_streams / disksize / reset
++allow zram_config sysfs_zram:dir search;
++allow zram_config sysfs_zram:file rw_file_perms;
++
++# /dev/block/zram0 (ram_device) for the swap header and swapon/swapoff
++allow zram_config block_device:dir search;
++allow zram_config ram_device:blk_file rw_file_perms;
++
++# swapon()/swapoff() syscalls
++allow zram_config self:capability sys_admin;
++
++# Debug: read /proc/swaps
++allow zram_config proc_swaps:file r_file_perms;
+diff --git a/zram/zram-setup.c b/zram/zram-setup.c
+new file mode 100644
+index 0000000..3f413fd
+--- /dev/null
++++ b/zram/zram-setup.c
+@@ -0,0 +1,183 @@
++/*
++ * Copyright (C) 2026 The PixelOS Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++/*
++ * zram-setup: (re)configure /dev/block/zram0 as swap from a system property.
++ *
++ * Reads persist.sys.zram.size_mb (set from Settings > Developer options >
++ * "ZRAM swap size") and applies it immediately:
++ *   - 0      -> disable zram (swapoff + reset)
++ *   - N > 0  -> enable zram with N MB (swapoff, reset, set lz4/streams,
++ *               set disksize, write swap header, swapon)
++ *
++ * Runs as root from init (service zram-config, domain zram_config) and is
++ * triggered both on boot (persist property + boot_completed) and whenever the
++ * property changes, so the Settings toggle takes effect without a reboot.
++ */
++
++#define LOG_TAG "zram-setup"
++
++#include <android/log.h>
++#include <errno.h>
++#include <fcntl.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/swap.h>
++#include <sys/types.h>
++#include <unistd.h>
++
++#define ZRAM_DEV    "/dev/block/zram0"
++#define ZRAM_SYSFS  "/sys/block/zram0"
++#define PROP_SIZE   "persist.sys.zram.size_mb"
++#define MAX_SIZE_MB 8192
++#define PAGE_SIZE_  4096
++
++static int write_str(const char *path, const char *val) {
++    int fd = open(path, O_WRONLY | O_CLOEXEC);
++    if (fd < 0) {
++        __android_log_print(ANDROID_LOG_WARN, LOG_TAG, "open(%s) failed: %s",
++                            path, strerror(errno));
++        return -1;
++    }
++    const size_t len = strlen(val);
++    ssize_t n = write(fd, val, len);
++    int saved = errno;
++    close(fd);
++    if (n != (ssize_t)len) {
++        __android_log_print(ANDROID_LOG_WARN, LOG_TAG, "write(%s, %s) failed: %s",
++                            path, val, strerror(saved));
++        return -1;
++    }
++    return 0;
++}
++
++static long read_long(const char *path) {
++    char buf[32] = {0};
++    int fd = open(path, O_RDONLY | O_CLOEXEC);
++    if (fd < 0) return -1;
++    ssize_t n = read(fd, buf, sizeof(buf) - 1);
++    close(fd);
++    if (n <= 0) return -1;
++    return strtol(buf, NULL, 10);
++}
++
++static void fill_uuid(uint8_t *uuid) {
++    int fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC);
++    if (fd >= 0) {
++        if (read(fd, uuid, 16) != 16) memset(uuid, 0, 16);
++        close(fd);
++    } else {
++        memset(uuid, 0, 16);
++    }
++    /* RFC 4122 version 4 UUID bits. */
++    uuid[6] = (uint8_t)((uuid[6] & 0x0f) | 0x40);
++    uuid[8] = (uint8_t)((uuid[8] & 0x3f) | 0x80);
++}
++
++/*
++ * Write a minimal Linux swap header onto ZRAM_DEV (same layout as mkswap(8)/
++ * toybox mkswap): version/last_page/nr_badpages/uuid/label at offset 1024 and
++ * the "SWAPSPACE2" magic at the end of the first page.
++ */
++static int format_swap(uint64_t size_bytes) {
++    const unsigned int pagesize = PAGE_SIZE_;
++    if (size_bytes < 2 * pagesize) return -1;
++    const uint32_t last_page = (uint32_t)(size_bytes / pagesize - 1);
++
++    uint32_t hdr[129];
++    memset(hdr, 0, sizeof(hdr));
++    hdr[0] = 1; /* SWAP_VERSION */
++    hdr[1] = last_page;
++    hdr[2] = 0; /* nr_badpages */
++    fill_uuid((uint8_t *)&hdr[3]);
++    memcpy(&hdr[7], "zram0", 5);
++
++    int fd = open(ZRAM_DEV, O_RDWR | O_CLOEXEC);
++    if (fd < 0) {
++        __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, "open(%s) failed: %s",
++                            ZRAM_DEV, strerror(errno));
++        return -1;
++    }
++    int ret = 0;
++    if (pwrite(fd, hdr, sizeof(hdr), 1024) != (ssize_t)sizeof(hdr)) {
++        __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, "swap header write failed: %s",
++                            strerror(errno));
++        ret = -1;
++    } else if (pwrite(fd, "SWAPSPACE2", 10, pagesize - 10) != 10) {
++        __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, "swap magic write failed: %s",
++                            strerror(errno));
++        ret = -1;
++    }
++    if (ret == 0 && fsync(fd) != 0) {
++        __android_log_print(ANDROID_LOG_WARN, LOG_TAG, "fsync(%s) failed: %s",
++                            ZRAM_DEV, strerror(errno));
++    }
++    close(fd);
++    return ret;
++}
++
++int main(void) {
++    char prop[PROP_VALUE_MAX] = "0";
++    const int plen = __system_property_get(PROP_SIZE, prop);
++    long size_mb = (plen > 0) ? strtol(prop, NULL, 10) : 0;
++    if (size_mb < 0) size_mb = 0;
++    if (size_mb > MAX_SIZE_MB) size_mb = MAX_SIZE_MB;
++    const uint64_t size_bytes = (uint64_t)size_mb * 1024ULL * 1024ULL;
++
++    __android_log_print(ANDROID_LOG_INFO, LOG_TAG,
++                        "requested %ld MB, current disksize=%ld", size_mb,
++                        read_long(ZRAM_SYSFS "/disksize"));
++
++    /* Tear down whatever is there: swapoff (EINVAL/ENOENT = no swap, fine) + reset. */
++    if (swapoff(ZRAM_DEV) != 0 && errno != EINVAL && errno != ENOENT) {
++        __android_log_print(ANDROID_LOG_WARN, LOG_TAG, "swapoff failed: %s",
++                            strerror(errno));
++    }
++    write_str(ZRAM_SYSFS "/reset", "1");
++
++    if (size_mb == 0) {
++        __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "zram disabled");
++        return 0;
++    }
++
++    /* Best effort tuning (same values the vendor rc used to write). */
++    write_str(ZRAM_SYSFS "/comp_algorithm", "lz4");
++    write_str(ZRAM_SYSFS "/max_comp_streams", "8");
++
++    char disksize[32];
++    snprintf(disksize, sizeof(disksize), "%llu", (unsigned long long)size_bytes);
++    if (write_str(ZRAM_SYSFS "/disksize", disksize) != 0) {
++        __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, "failed to set disksize (%s)",
++                            disksize);
++        return 1;
++    }
++
++    if (format_swap(size_bytes) != 0) {
++        __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, "failed to write swap header");
++        return 1;
++    }
++
++    if (swapon(ZRAM_DEV, 0) != 0) {
++        __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, "swapon failed: %s",
++                            strerror(errno));
++        return 1;
++    }
++
++    __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "zram enabled: %ld MB", size_mb);
++    return 0;
++}
+
+# packages/apps/Settings: ZRAM swap size developer option (commit dabaa78e130)
+diff --git a/res/values-zh-rCN/arrays.xml b/res/values-zh-rCN/arrays.xml
+index c69f9f480f2..26ef018d69e 100644
+--- a/res/values-zh-rCN/arrays.xml
++++ b/res/values-zh-rCN/arrays.xml
+@@ -530,4 +530,12 @@
+     <item msgid="5687603742365489342">"快捷设置"</item>
+     <item msgid="5454862951059393431">"锁屏"</item>
+   </string-array>
++
++    <string-array name="zram_size_entries">
++        <item>"关闭"</item>
++        <item>"1 GB"</item>
++        <item>"2 GB"</item>
++        <item>"3 GB"</item>
++        <item>"4 GB"</item>
++    </string-array>
+ </resources>
+diff --git a/res/values-zh-rCN/strings.xml b/res/values-zh-rCN/strings.xml
+index bfec1863e85..92eedbdde07 100644
+--- a/res/values-zh-rCN/strings.xml
++++ b/res/values-zh-rCN/strings.xml
+@@ -6809,4 +6809,9 @@
+     <string name="ras_store_details_summary" msgid="4454827046530351388">"商店条款、政策和支持"</string>
+     <string name="ras_store_description_text" msgid="2322267269546801065">"此应用商店已在 Android 系统中注册，可以在您的设备上安装和管理应用。任何应用评价、下载和更新都由开发者管理。"</string>
+     <string name="ras_store_learn_more_text" msgid="2597294879344351421">"详细了解已注册的应用商店"</string>
++
++    <!-- ZRAM 交换空间（开发者选项） -->
++    <string name="zram_category_title">"ZRAM 交换空间"</string>
++    <string name="zram_size_title">"ZRAM 交换空间大小"</string>
++    <string name="zram_size_summary">"使用内存压缩作为交换区（立即生效）；关闭 = 不使用交换"</string>
+ </resources>
+diff --git a/res/values/arrays.xml b/res/values/arrays.xml
+index 88e9287e5ee..f52864441de 100644
+--- a/res/values/arrays.xml
++++ b/res/values/arrays.xml
+@@ -1809,4 +1809,20 @@
+         <item>com.android.systemui</item>
+         <item>com.android.settings</item>
+     </string-array>
++
++    <!-- ZRAM swap size options (Developer options) -->
++    <string-array name="zram_size_entries">
++        <item>Off</item>
++        <item>1 GB</item>
++        <item>2 GB</item>
++        <item>3 GB</item>
++        <item>4 GB</item>
++    </string-array>
++    <string-array name="zram_size_values" translatable="false">
++        <item>0</item>
++        <item>1024</item>
++        <item>2048</item>
++        <item>3072</item>
++        <item>4096</item>
++    </string-array>
+ </resources>
+diff --git a/res/values/strings.xml b/res/values/strings.xml
+index bcb0f96e7d4..ccf6439f512 100644
+--- a/res/values/strings.xml
++++ b/res/values/strings.xml
+@@ -16922,4 +16922,9 @@
+     <string name="ras_store_description_text">This app store is registered with Android and can install and manage apps on your device. Any app reviews, downloads and updates are managed by the developer.</string>
+     <!-- Learn more text shown on the footer link for registered app stores. [CHAR LIMIT=60] -->
+     <string name="ras_store_learn_more_text">Learn more about registered app stores</string>
++
++    <!-- ZRAM swap (Developer options) -->
++    <string name="zram_category_title">ZRAM swap</string>
++    <string name="zram_size_title">ZRAM swap size</string>
++    <string name="zram_size_summary">Compressed swap in RAM, applied immediately. Off = no swap.</string>
+ </resources>
+diff --git a/res/xml/development_settings.xml b/res/xml/development_settings.xml
+index ed8071d1aa9..a180851fd8f 100644
+--- a/res/xml/development_settings.xml
++++ b/res/xml/development_settings.xml
+@@ -686,6 +686,22 @@
+ 
+     </PreferenceCategory>
+ 
++    <PreferenceCategory
++        android:key="zram_category"
++        android:title="@string/zram_category_title"
++        settings:searchable="false"
++        android:order="1150">
++
++        <ListPreference
++            android:key="zram_size"
++            android:title="@string/zram_size_title"
++            android:summary="@string/zram_size_summary"
++            android:entries="@array/zram_size_entries"
++            android:entryValues="@array/zram_size_values"
++            android:persistent="false" />
++
++    </PreferenceCategory>
++
+     <PreferenceCategory
+         android:key="debug_autofill_category"
+         android:title="@string/debug_autofill_category"
+diff --git a/src/com/android/settings/development/DevelopmentSettingsDashboardFragment.java b/src/com/android/settings/development/DevelopmentSettingsDashboardFragment.java
+index a7e9608dac4..eac3996d8ca 100644
+--- a/src/com/android/settings/development/DevelopmentSettingsDashboardFragment.java
++++ b/src/com/android/settings/development/DevelopmentSettingsDashboardFragment.java
+@@ -16,6 +16,9 @@
+ 
+ package com.android.settings.development;
+ 
++import androidx.preference.Preference;
++import com.android.settings.core.PreferenceControllerMixin;
++import androidx.preference.ListPreference;
+ import static android.app.Activity.RESULT_OK;
+ import static android.provider.Settings.Global.DEVELOPMENT_SETTINGS_ENABLED;
+ import static android.view.flags.Flags.sensitiveContentAppProtectionApi;
+@@ -657,6 +660,7 @@ public class DevelopmentSettingsDashboardFragment extends RestrictedDashboardFra
+         controllers.add(new DesktopModePreferenceController(context, fragment));
+         controllers.add(new DesktopModeSecondaryDisplayPreferenceController(context, fragment));
+         controllers.add(new DesktopExperiencePreferenceController(context, fragment));
++        controllers.add(new ZramSizePreferenceController(context));
+         controllers.add(new NonResizableMultiWindowPreferenceController(context));
+         controllers.add(new ShortcutManagerThrottlingPreferenceController(context));
+         controllers.add(new EnableGnssRawMeasFullTrackingPreferenceController(context));
+@@ -709,3 +713,51 @@ public class DevelopmentSettingsDashboardFragment extends RestrictedDashboardFra
+                 }
+             };
+ }
++
++/**
++ * Developer options: enable/disable zram swap and pick its size.
++ * (Kept in this file so no new source file is added to the Settings java glob.)
++ */
++class ZramSizePreferenceController extends DeveloperOptionsPreferenceController
++        implements PreferenceControllerMixin, Preference.OnPreferenceChangeListener {
++
++    private static final String ZRAM_SIZE_KEY = "zram_size";
++    private static final String ZRAM_SIZE_PROP = "persist.sys.zram.size_mb";
++
++    public ZramSizePreferenceController(Context context) {
++        super(context);
++    }
++
++    @Override
++    public String getPreferenceKey() {
++        return ZRAM_SIZE_KEY;
++    }
++
++    @Override
++    public boolean onPreferenceChange(Preference preference, Object newValue) {
++        SystemProperties.set(ZRAM_SIZE_PROP, String.valueOf(newValue));
++        updateState(preference);
++        return true;
++    }
++
++    @Override
++    public void updateState(Preference preference) {
++        super.updateState(preference);
++        if (!(preference instanceof ListPreference)) {
++            return;
++        }
++        final ListPreference listPreference = (ListPreference) preference;
++        final String[] values = mContext.getResources().getStringArray(R.array.zram_size_values);
++        final String[] entries = mContext.getResources().getStringArray(R.array.zram_size_entries);
++        final String current = SystemProperties.get(ZRAM_SIZE_PROP, "0");
++        int index = 0;
++        for (int i = 0; i < values.length; i++) {
++            if (values[i].equals(current)) {
++                index = i;
++                break;
++            }
++        }
++        listPreference.setValue(values[index]);
++        listPreference.setSummary(entries[index]);
++    }
++}
