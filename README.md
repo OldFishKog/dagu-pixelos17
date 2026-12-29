@@ -98,6 +98,9 @@ adb 等价：`adb shell settings put global override_desktop_experience_features
 
 ## 快速开始
 
+> 📖 **线刷教程**：[TUTORIAL.md](TUTORIAL.md)（含网盘文件说明、打开 IMG、一键脚本、手动命令、FAQ、桌面模式开关）
+
+
 ```bash
 # 1. 初始化 PixelOS 17 QPR2 源码树并同步（示例）
 repo init -u https://github.com/PixelOS-AOSP/android_manifest.git -b seventeen-qpr2
