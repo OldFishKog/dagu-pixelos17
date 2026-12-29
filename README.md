@@ -44,7 +44,7 @@
 | 蓝牙 | 未测 | — |
 | 电话 / SIM | ⚠️ 可能不可用 | QPR2 不再支持很旧的 vendor radio HAL（`IRadio <1.4 is no longer supported`） |
 | 键盘盖 / 手写笔 | 未测 | 内核/框架沿用 LineageOS 24 移植时的适配 |
-| 桌面模式（自由窗口） | ✅ 已默认关闭 | Android 17 桌面窗口化默认开启，本移植改为**普通平板全屏**（见下） |
+| 桌面模式（自由窗口） | ✅ 开发者选项可开关（默认关闭） | Android 17 桌面窗口化本移植改为**默认全屏**，开关见下 |
 
 ## 目录
 
@@ -65,21 +65,36 @@ dagu-pixelos17/
 > **线刷包**：`dagu-pixelos17-fastboot/`（本地生成，4.9GB）包含 `images/`（10 个镜像）+ `flash_all.sh/.bat` + `README.md` + `SHA256SUMS`；
 > 脚本与说明也收录在本仓库 `fastboot/` 与 [FLASH.md](FLASH.md)。镜像不随 GitHub 仓库分发（体积原因）。
 
-### 桌面模式（自由窗口）默认关闭
+### 桌面模式（自由窗口）：开发者选项可开关（默认关闭）
 
-Android 17 的桌面窗口化（desktop windowing：自由窗口 + 桌面壁纸 + 任务栏式窗口）在 PixelOS/LineageOS 平板 overlay 里
-默认开启。本移植把它**默认关闭**（应用全屏打开，回到普通平板界面）：
+Android 17 的桌面窗口化（desktop windowing：自由窗口 + 桌面壁纸 + Desk 任务）在 PixelOS/LineageOS 平板 overlay 里
+默认开启。本移植把它做成**开发者选项里的开关**，且**默认关闭**（应用全屏打开，普通平板界面）：
 
-- 改动（见 [patches/31](patches/31-disable-desktop-mode.diff)）：
-  - `vendor/lineage/overlay/common/.../config.xml`：`config_isDesktopModeSupported=false`
-  - `vendor/lineage/overlay/tablet/.../config.xml` + `vendor/custom/overlay/tablet/.../config.xml`：
-    `config_canInternalDisplayHostDesktops=false`
-- 原因：这版里开发者选项的桌面模式开关是**空实现**（`DesktopModeFlags` 的 `ToggleOverride` 逻辑被 stub，`isTrue()` 只读 aconfig 标志），
-  且是 user 构建（`adb root` / `device_config put` 被拒）→ 运行时无法关闭，只能改构建默认值。
-  （设备上 `FrameworkResOverlayDagu` RRO 优先级 13 低于自动生成的 product RRO（16），单独改 RRO 会被盖住，所以改了 overlay 源。）
-- 验证：`cmd overlay lookup android android:bool/config_isDesktopModeSupported` → `false`；打开设置等应用为
-  `mode=fullscreen`（`freeform=0`、`Desk=0`、`DesktopWallpaper=0`）。
-- 想恢复桌面模式：把上述三处改回 `true` 重新编译，或参考 `patches/31` 反着应用。
+**用法**：设置 → 系统 → 开发者选项 → **「启用桌面版体验功能」**（默认不勾选）
+- 打开 → 按提示重启（或手动重启）→ 桌面模式/自由窗口恢复；
+- 关闭 → 重启 → 回到普通全屏平板界面。
+
+adb 等价：`adb shell settings put global override_desktop_experience_features 1`（开）/ `0`（关）+ `adb reboot`；
+查看状态：`adb shell getprop persist.wm.debug.desktop_experience_devopts`（1=开 / 0=关 / -1=未设）。
+
+**实现**（见 [patches/31](patches/31-desktop-mode-dev-option.diff)）：
+- `frameworks/base/.../DesktopModeFlags.java`：实现被 stub 的 `ToggleOverride` 逻辑 —— 读取 WMS 从
+  `Settings.Global.DEVELOPMENT_OVERRIDE_DESKTOP_EXPERIENCE_FEATURES` 同步到系统属性
+  `persist.wm.debug.desktop_experience_devopts` 的值（1=强制开、0=强制关）；未设置时 `ENABLE_DESKTOP_WINDOWING_MODE`
+  默认关闭，其余 flag 仍走 aconfig 默认值。
+- `packages/apps/Settings/.../DesktopExperiencePreferenceController.java`：`shouldDisableToggle()` 改为 `false`
+  （原逻辑在 `enableDisplayContentModeManagement` 打开时会把开关强制勾选并置灰）。
+- 为什么必须改框架：这版 ROM 的 `DesktopModeFlags` override 是空实现（`getToggleOverride()` 恒为 UNSET）；
+  user 构建下 `adb root` / `device_config put`（改 aconfig flag `enable_desktop_windowing_mode`）都被拒；
+  只改 overlay（`config_isDesktopModeSupported=false`）只能永久关闭、无法保留开关。
+  （另注：`FrameworkResOverlayDagu` RRO 优先级 13 低于自动生成的 product RRO 16，单改设备 RRO 会被盖住。）
+
+**验证**（本机实测）：
+- 关：`override_desktop_experience_features=0` → prop=0 → `ShellDesktopMode` 无 `onInit`/`reconnectOrCreateDefaultDesk`
+  日志，`freeform=0`、`Desk=0`，设置以 `mode=fullscreen` 打开；
+- 开：=1 → prop=1 → 出现 `onInit`、`reconnectOrCreateDefaultDesk`、`Changing display#0's windowing mode from fullscreen to freeform`
+  日志（锁屏时会 `Keyguard locked; aborting`，解锁后出现 Desk/自由窗口）；
+- 切换后需重启生效（开关本身会弹重启对话框）。
 
 ## 快速开始
 

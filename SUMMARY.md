@@ -83,15 +83,18 @@
   定位到“跑到 zygote/surfaceflinger、netd 无限崩溃循环”。
 - 以上调试代码在最终版全部回退（见 `FBE-DEBUG-NOTES.md` 第六节历程表）。
 
-## 3.1 桌面模式（自由窗口）默认关闭
+## 3.1 桌面模式（自由窗口）：开发者选项可开关（默认关闭）
 
 - Android 17 桌面窗口化在平板 overlay 里默认开启（`config_isDesktopModeSupported` / `config_canInternalDisplayHostDesktops` = true），
   PixelOS 上表现为打开 App 是自由窗口 + 桌面壁纸 + Desk 任务。
-- 该版本里开发者选项的桌面模式开关是空实现（`DesktopModeFlags` 的 `ToggleOverride` 被 stub），且是 user 构建
-  （`adb root` / `device_config put` 被拒）→ 运行时关不掉；自动生成的 product RRO（priority 16）也盖住了设备的 `FrameworkResOverlayDagu`（priority 13）。
-- 修复：改静态 overlay 源（`vendor/lineage/overlay/{common,tablet}` + `vendor/custom/overlay/tablet`），
-  重建 system/product/vbmeta_system 并刷入 → `config_isDesktopModeSupported=false`，应用全屏（`freeform=0`、`Desk=0`）。
-  补丁见 `patches/31-disable-desktop-mode.diff`。
+- 该版本里 `DesktopModeFlags` 的 `ToggleOverride` 逻辑是空实现、`DesktopExperiencePreferenceController.shouldDisableToggle()`
+  又把开关强制勾选+置灰；user 构建下 `adb root` / `device_config put` 被拒 → 默认没有可用开关。
+- 修复（`patches/31-desktop-mode-dev-option.diff`）：
+  - `DesktopModeFlags.isTrue()` 实现 override：读 `persist.wm.debug.desktop_experience_devopts`
+    （WMS 从 `Settings.Global.DEVELOPMENT_OVERRIDE_DESKTOP_EXPERIENCE_FEATURES` 同步；1=开 / 0=关 / -1=未设→默认关）；
+  - `DesktopExperiencePreferenceController.shouldDisableToggle()` 返回 false → 开发者选项「启用桌面版体验功能」可开关；
+  - 重建 system/product/vbmeta_system 并刷入；实测 ON/OFF 均符合预期（`ShellDesktopMode` 日志 + 窗口模式）。
+- 之前尝试过的 overlay 强制关闭方案已回退（仅能永久关，无法保留开关）。
 
 ## 4. 已知限制 / 未测项
 

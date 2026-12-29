@@ -70,10 +70,13 @@
 - 该改动在构建树中为未提交状态（非本次启动修复的一部分，来自 dagu 移植的键盘盖适配）；
   用 `git apply patches/30-*.diff` 应用，或参考仓库 `local_manifests/dagu.xml` 说明。
 
-### 31-disable-desktop-mode.diff
-`vendor/lineage/overlay/{common,tablet}/.../config.xml` + `vendor/custom/overlay/tablet/.../config.xml`
-- 关闭 Android 17 桌面窗口化（自由窗口/桌面模式）：`config_isDesktopModeSupported=false`、
-  `config_canInternalDisplayHostDesktops=false`，应用默认全屏（普通平板界面）。
-- 说明：开发者选项里的桌面模式开关在本版是空实现（`DesktopModeFlags` ToggleOverride 被 stub）；
-  user 构建下 `device_config put` 被拒；`FrameworkResOverlayDagu` RRO（pri 13）低于自动生成的 product RRO（pri 16），
-  故改静态 overlay 源并重建 system/product/vbmeta_system 生效。
+### 31-desktop-mode-dev-option.diff
+`frameworks/base/core/java/android/window/DesktopModeFlags.java` +
+`packages/apps/Settings/src/com/android/settings/development/desktopexperience/DesktopExperiencePreferenceController.java`
+- 让开发者选项的「启用桌面版体验功能」开关真正控制桌面窗口化（自由窗口/桌面模式），默认关闭：
+  - `DesktopModeFlags` 实现被 stub 的 `ToggleOverride`：读 WMS 同步到 `persist.wm.debug.desktop_experience_devopts`
+    的 `override_desktop_experience_features` 值（1=开/0=关/-1=未设→默认关），未设置时 `ENABLE_DESKTOP_WINDOWING_MODE` 视为 false；
+  - `shouldDisableToggle()` 恒为 false，解除“强制勾选+置灰”。
+- adb 切换：`settings put global override_desktop_experience_features 1|0` + `reboot`；状态看
+  `getprop persist.wm.debug.desktop_experience_devopts`。需重启生效。
+- 说明：此前 overlay 强制关闭方案（`config_isDesktopModeSupported=false`）已回退——只能永久关、不能保留开关。

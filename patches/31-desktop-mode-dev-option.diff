@@ -1,0 +1,72 @@
+# frameworks/base: DesktopModeFlags honors the desktop experience dev option (commit 1fba36d22)
+diff --git a/core/java/android/window/DesktopModeFlags.java b/core/java/android/window/DesktopModeFlags.java
+index 5eb35c117..c3ca61896 100644
+--- a/core/java/android/window/DesktopModeFlags.java
++++ b/core/java/android/window/DesktopModeFlags.java
+@@ -96,6 +96,20 @@ public enum DesktopModeFlags {
+      * overrides.
+      */
+     public boolean isTrue() {
++        if (mShouldOverrideByDevOption) {
++            final ToggleOverride override = getToggleOverride();
++            if (override == ToggleOverride.OVERRIDE_ON) {
++                return true;
++            }
++            if (override == ToggleOverride.OVERRIDE_OFF) {
++                return false;
++            }
++            // OVERRIDE_UNSET: dagu default - desktop windowing stays off until the
++            // "Enable desktop experience features" developer option is turned on.
++            if (this == ENABLE_DESKTOP_WINDOWING_MODE) {
++                return false;
++            }
++        }
+         return mFlagFunction.getAsBoolean();
+     }
+ 
+@@ -104,18 +118,23 @@ public enum DesktopModeFlags {
+     }
+ 
+     private static ToggleOverride getToggleOverride() {
+-        return ToggleOverride.OVERRIDE_UNSET;
++        return getRawToggleOverride();
+     }
+ 
+     private static ToggleOverride getRawToggleOverride() {
+-      return ToggleOverride.OVERRIDE_UNSET;
++        return getToggleOverrideFromSystem();
+     }
+ 
+     /**
+-     *  Returns {@link ToggleOverride} from Settings.Global set by toggle.
++     * Returns {@link ToggleOverride} from the system property that WindowManagerService
++     * maintains from Settings.Global.DEVELOPMENT_OVERRIDE_DESKTOP_EXPERIENCE_FEATURES
++     * (written by the "Enable desktop experience features" developer option).
+      */
+     private static ToggleOverride getToggleOverrideFromSystem() {
+-      return ToggleOverride.OVERRIDE_UNSET;
++        final int setting = android.os.SystemProperties.getInt(
++                "persist.wm.debug.desktop_experience_devopts",
++                ToggleOverride.OVERRIDE_UNSET.getSetting());
++        return ToggleOverride.fromSetting(setting, ToggleOverride.OVERRIDE_UNSET);
+     }
+ 
+     /** Override state of desktop mode developer option toggle. */
+
+# packages/apps/Settings: allow toggling the desktop experience dev option (commit d98bbe55d7d)
+diff --git a/src/com/android/settings/development/desktopexperience/DesktopExperiencePreferenceController.java b/src/com/android/settings/development/desktopexperience/DesktopExperiencePreferenceController.java
+index fb9cd0500f1..01dc65ec788 100644
+--- a/src/com/android/settings/development/desktopexperience/DesktopExperiencePreferenceController.java
++++ b/src/com/android/settings/development/desktopexperience/DesktopExperiencePreferenceController.java
+@@ -110,8 +110,9 @@ public class DesktopExperiencePreferenceController extends DeveloperOptionsPrefe
+     }
+ 
+     private boolean shouldDisableToggle() {
+-        return Flags.enableDisplayContentModeManagement()
+-                && mDesktopState.isDeviceEligibleForDesktopMode();
++        // dagu: allow turning desktop mode on/off from Developer options; the desktop-mode
++        // toggle is honored by DesktopModeFlags (via persist.wm.debug.desktop_experience_devopts).
++        return false;
+     }
+ 
+     @Override
