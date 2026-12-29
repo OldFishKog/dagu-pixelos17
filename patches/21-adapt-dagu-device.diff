@@ -1,0 +1,27 @@
+diff --git a/AndroidProducts.mk b/AndroidProducts.mk
+index 94f08de..4ffa37c 100644
+--- a/AndroidProducts.mk
++++ b/AndroidProducts.mk
+@@ -4,4 +4,4 @@
+ #
+ 
+ PRODUCT_MAKEFILES := \
+-    $(LOCAL_DIR)/lineage_dagu.mk
++    $(LOCAL_DIR)/custom_dagu.mk
+diff --git a/configs/vintf/compatibility_matrix.xml b/configs/vintf/compatibility_matrix.xml
+index c97af3c..4a01031 100644
+--- a/configs/vintf/compatibility_matrix.xml
++++ b/configs/vintf/compatibility_matrix.xml
+@@ -23,4 +23,12 @@
+             <instance>default</instance>
+         </interface>
+     </hal>
++    <hal format="hidl" optional="true">
++        <name>vendor.xiaomi.hardware.keyboardnanoapp</name>
++        <version>1.0</version>
++        <interface>
++            <name>IKeyboardNanoapp</name>
++            <instance>default</instance>
++        </interface>
++    </hal>
+ </compatibility-matrix>

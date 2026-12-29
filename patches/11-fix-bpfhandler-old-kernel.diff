@@ -1,0 +1,83 @@
+diff --git a/bpf/netd/BpfHandler.cpp b/bpf/netd/BpfHandler.cpp
+index b85b48b1c9..3836fa47c4 100644
+--- a/bpf/netd/BpfHandler.cpp
++++ b/bpf/netd/BpfHandler.cpp
+@@ -20,6 +20,7 @@
+ 
+ #include <linux/bpf.h>
+ #include <inttypes.h>
++#include <unistd.h>
+ 
+ #include <android-base/result.h>
+ #include <android-base/unique_fd.h>
+@@ -97,16 +98,34 @@ static void getsockoptTest() {
+ 
+     uint64_t reason = 0xDEADC0DEDEADBEEFuLL; // should be overwritten by getsockopt()
+     socklen_t len = sizeof(reason);
+-    if (getsockopt(sock, SOL_SOCKET, SO_ANDROID_DROP_REASON, &reason, &len) != 0) abort();
+-    if (reason != DROP_REASON_NONE) abort();
++    // DEBUG-PixelOS-FBE: SO_ANDROID_DROP_REASON is a 5.10+ option.  With
++    // ro.bpf.kver_override=5.10.239 on this 4.19 kernel the self test above cannot pass, so
++    // treat a failing getsockopt() as "unsupported kernel" instead of aborting netd.
++    if (getsockopt(sock, SOL_SOCKET, SO_ANDROID_DROP_REASON, &reason, &len) != 0) {
++        ALOGW("DEBUG-PixelOS-FBE: getsockopt(SO_ANDROID_DROP_REASON) failed on old kernel; "
++              "skipping getsockopt self test");
++        return;
++    }
++    if (reason != DROP_REASON_NONE) {
++        ALOGW("DEBUG-PixelOS-FBE: unexpected DROP_REASON %llu; skipping getsockopt self test",
++              (unsigned long long)reason);
++        return;
++    }
+ 
+     // This option expects an 8 byte buffer. Passing a smaller buffer (7 bytes)
+     // should trigger a size check failure in the eBPF program (netd.c).
+     len = sizeof(reason) - 1;
+     int expected = isAtLeastKernelVersion(6, 1) ? EINVAL : EPERM;
+     errno = 0;
+-    if (getsockopt(sock, SOL_SOCKET, SO_ANDROID_DROP_REASON, &reason, &len) == 0) abort();
+-    if (errno != expected) abort();
++    if (getsockopt(sock, SOL_SOCKET, SO_ANDROID_DROP_REASON, &reason, &len) == 0) {
++        ALOGW("DEBUG-PixelOS-FBE: undersized getsockopt unexpectedly succeeded; skipping test");
++        return;
++    }
++    if (errno != expected) {
++        ALOGW("DEBUG-PixelOS-FBE: getsockopt errno %d != expected %d; skipping test", errno,
++              expected);
++        return;
++    }
+ }
+ 
+ static Result<void> initPrograms(const char* cg2_path) {
+@@ -193,8 +212,17 @@ static Result<void> initPrograms(const char* cg2_path) {
+     }
+ 
+     if (isAtLeast26Q4 || (isAtLeast26Q2 && isAtLeastKernelVersion(6, 1))) {
+-        RETURN_IF_NOT_OK(attachProgramToCgroup(CGROUP_SOCKOPS_PROG_PATH,
+-                                    cg_fd, BPF_CGROUP_SOCK_OPS));
++        // DEBUG-PixelOS-FBE: prog_netd_sockops_prog is only defined for kernel >= 5.15
++        // (DEFINE_BPF_PROG_KVER_RANGE(sockops, prog, AID_SYSTEM, 5_15, 6_1)), so on 4.19 kernels
++        // NetBpfLoad can never pin it.  Skip the attach instead of aborting netd (26Q4 makes the
++        // sockops requirement unconditional, which is what broke QPR2 vs 26Q2 on this device).
++        if (access(CGROUP_SOCKOPS_PROG_PATH, R_OK) == 0) {
++            RETURN_IF_NOT_OK(attachProgramToCgroup(CGROUP_SOCKOPS_PROG_PATH,
++                                        cg_fd, BPF_CGROUP_SOCK_OPS));
++        } else {
++            ALOGW("DEBUG-PixelOS-FBE: %s missing on old kernel; skipping sockops attach",
++                  CGROUP_SOCKOPS_PROG_PATH);
++        }
+     }
+ 
+     if (isAtLeastKernelVersion(4, 19)) {
+@@ -235,7 +263,10 @@ static Result<void> initPrograms(const char* cg2_path) {
+     }
+ 
+     if (isAtLeast26Q4 || (isAtLeast26Q2 && isAtLeastKernelVersion(6, 1))) {
+-        if (queryProgram(cg_fd, BPF_CGROUP_SOCK_OPS) <= 0) abort();
++        // DEBUG-PixelOS-FBE: sockops was not attached on old kernels (see above).
++        if (access(CGROUP_SOCKOPS_PROG_PATH, R_OK) == 0) {
++            if (queryProgram(cg_fd, BPF_CGROUP_SOCK_OPS) <= 0) abort();
++        }
+     }
+ 
+     return {};

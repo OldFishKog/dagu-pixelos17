@@ -1,0 +1,36 @@
+diff --git a/bpf/loader/NetBpfLoad.cpp b/bpf/loader/NetBpfLoad.cpp
+index 21c34bccb4..b0a7ae5dd9 100644
+--- a/bpf/loader/NetBpfLoad.cpp
++++ b/bpf/loader/NetBpfLoad.cpp
+@@ -777,27 +777,23 @@ static int doLoad(char** argv, char * const envp[]) {
+     // 25Q2 bumps the kernel requirement up to 5.4
+     // see also: //system/netd/tests/kernel_test.cpp TestKernel54
+     if (isAtLeast25Q2 && !isAtLeastKernelVersion(5, 4)) {
+-        ALOGE("Android 25Q2 requires kernel 5.4.");
+-        return 6;
++        ALOGW("DEBUG-PixelOS-FBE: Android 25Q2 normally requires kernel 5.4, continuing on 4.19");
+     }
+ 
+     // 25Q4 bumps the kernel requirement up to 5.10
+     // see also: //system/netd/tests/kernel_test.cpp TestKernel510
+     if (isAtLeast25Q4 && !isAtLeastKernelVersion(5, 10)) {
+-        ALOGE("Android 25Q4 requires kernel 5.10.");
+-        return 7;
++        ALOGW("DEBUG-PixelOS-FBE: Android 25Q4 normally requires kernel 5.10, continuing on 4.19");
+     }
+ 
+     // 26Q3 bumps the kernel requirement up to 5.15
+     if (isAtLeast26Q3 && !isAtLeastKernelVersion(5, 15)) {
+-        ALOGE("Android 26Q3 requires kernel 5.15.");
+-        return 7;
++        ALOGW("DEBUG-PixelOS-FBE: Android 26Q3 normally requires kernel 5.15, continuing on 4.19");
+     }
+ 
+     // 27Q2 bumps the kernel requirement up to 6.1
+     if (isAtLeast27Q2 && !isAtLeastKernelVersion(6, 1)) {
+-        ALOGE("Android 27Q2 requires kernel 6.1.");
+-        return 7;
++        ALOGW("DEBUG-PixelOS-FBE: Android 27Q2 normally requires kernel 6.1, continuing on 4.19");
+     }
+ 
+     // Technically already required by U, but only enforce on V+

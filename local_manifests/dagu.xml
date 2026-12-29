@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  PixelOS 17 QPR2 (seventeen-qpr2) local manifest for Xiaomi Pad 5 Pro 12.4 (dagu)
+
+  Usage:
+    1. repo init -u https://github.com/PixelOS-AOSP/android_manifest.git -b seventeen-qpr2
+    2. mkdir -p .repo/local_manifests
+    3. cp local_manifests/dagu.xml .repo/local_manifests/
+    4. repo sync -c -j8
+
+  Notes:
+    - The PixelOS manifest defines a "github" remote (fetch="..", i.e. github.com),
+      so remote="github" with name="OldFishKog/<repo>" works out of the box.
+    - device/xiaomi/dagu, device/xiaomi/sm8250-common and kernel/xiaomi/sm8250 are not
+      part of the official PixelOS manifest -> added here (OldFishKog forks).
+    - frameworks/base is kept at the PixelOS upstream project (PixelOS-AOSP/android_frameworks_base);
+      the keyboard-cover / tablet-mode patch is provided as patches/30-frameworks-base-keyboard-cover.diff
+      and must be applied manually (or fork frameworks/base and point the project at it).
+-->
+<manifest>
+  <!-- ===== dagu device tree (new) ===== -->
+  <project path="device/xiaomi/dagu"
+           name="OldFishKog/android_device_xiaomi_dagu"
+           remote="github"
+           revision="lineage-24.0" />
+
+  <!-- ===== sm8250-common device tree (fork) ===== -->
+  <project path="device/xiaomi/sm8250-common"
+           name="OldFishKog/android_device_xiaomi_sm8250-common"
+           remote="github"
+           revision="dagu-24.0" />
+
+  <!-- ===== kernel 4.19.325 (fork) ===== -->
+  <project path="kernel/xiaomi/sm8250"
+           name="OldFishKog/android_kernel_xiaomi_sm8250"
+           remote="github"
+           revision="dagu-24.0" />
+</manifest>

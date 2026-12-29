@@ -1,0 +1,37 @@
+diff --git a/kona.mk b/kona.mk
+index e4ed6cb..ef66fe4 100644
+--- a/kona.mk
++++ b/kona.mk
+@@ -234,6 +234,10 @@ PRODUCT_SET_DEBUGFS_RESTRICTIONS := true
+ PRODUCT_PACKAGES += \
+     android.hardware.light-service.lineage
+ 
++# Audio AIDL V5 runtime lib (needed by prebuilt libwfdservice)
++PRODUCT_PACKAGES += \
++    android.media.audio.common.types-V5-cpp
++
+ # Lineage Health
+ PRODUCT_PACKAGES += \
+     vendor.lineage.health-service.default
+@@ -269,8 +273,6 @@ TARGET_SUPPORTS_OMX_SERVICE := false
+ PRODUCT_PACKAGES += \
+     CarrierConfigOverlayCommon \
+     FrameworkResOverlayCommon \
+-    LineageSDKOverlayCommon \
+-    LineageSettingsOverlayCommon \
+     SettingsOverlayCommon \
+     SettingsProviderOverlayCommon \
+     SystemUIOverlayCommon \
+diff --git a/rootdir/etc/fstab_AB.qcom b/rootdir/etc/fstab_AB.qcom
+index b50d56f..fa39f56 100644
+--- a/rootdir/etc/fstab_AB.qcom
++++ b/rootdir/etc/fstab_AB.qcom
+@@ -41,7 +41,7 @@ product                                                 /product               e
+ vendor                                                  /vendor                erofs   ro                                                   wait,slotselect,avb=vbmeta,logical,first_stage_mount
+ odm                                                     /odm                   erofs   ro                                                   wait,slotselect,avb,logical,first_stage_mount
+ /dev/block/by-name/metadata                             /metadata              ext4    noatime,nosuid,nodev,discard                         wait,check,formattable,wrappedkey,first_stage_mount
+-/dev/block/bootdevice/by-name/userdata                  /data                  f2fs    noatime,nosuid,nodev,discard,reserve_root=32768,resgid=1065,fsync_mode=nobarrier,inlinecrypt                        latemount,wait,check,formattable,fileencryption=aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized+wrappedkey_v0,metadata_encryption=aes-256-xts:wrappedkey_v0,keydirectory=/metadata/vold/metadata_encryption,quota,reservedsize=128M,sysfs_path=/sys/devices/platform/soc/1d84000.ufshc,checkpoint=fs
++/dev/block/bootdevice/by-name/userdata                  /data                  f2fs    noatime,nosuid,nodev,discard,reserve_root=32768,resgid=1065,fsync_mode=nobarrier,inlinecrypt                        latemount,wait,check,formattable,fileencryption=aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized,metadata_encryption=aes-256-xts:wrappedkey_v0,keydirectory=/metadata/vold/metadata_encryption,quota,reservedsize=128M,sysfs_path=/sys/devices/platform/soc/1d84000.ufshc,checkpoint=fs
+ /dev/block/bootdevice/by-name/persist                   /mnt/vendor/persist    ext4    noatime,nosuid,nodev,barrier=1                       wait,check
+ /dev/block/bootdevice/by-name/misc                      /misc                  emmc    defaults                                             defaults
+ /devices/platform/soc/*.ssusb/*.dwc3/xhci-hcd.*.auto*   /storage/usbotg        vfat    nosuid,nodev                                         wait,voldmanaged=usbotg:auto

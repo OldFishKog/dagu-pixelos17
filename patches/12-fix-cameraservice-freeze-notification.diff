@@ -1,0 +1,21 @@
+diff --git a/services/camera/libcameraservice/CameraService.cpp b/services/camera/libcameraservice/CameraService.cpp
+index c05d4af644..48e4f48e6b 100644
+--- a/services/camera/libcameraservice/CameraService.cpp
++++ b/services/camera/libcameraservice/CameraService.cpp
+@@ -5938,6 +5938,16 @@ status_t CameraService::ServiceListener::initialize(bool isProcessLocalTest) {
+         ALOGV("ServiceListener add frozen state change callback");
+         mFrozenCallback = sp<CameraFrozenStateCallback>::make(this, mListenerPid);
+         ret = remoteBinder->addFrozenStateChangeCallback(mFrozenCallback);
++        if (ret != NO_ERROR) {
++            // DEBUG-PixelOS-FBE: the FREEZE_NOTIFICATION binder driver feature is not available
++            // on older kernels (4.19 here), which makes addFrozenStateChangeCallback() return
++            // INVALID_OPERATION (-ENOSYS).  Freeze awareness is optional; don't fail listener
++            // registration (which otherwise crashes BiometricService and system_server).
++            ALOGW("%s: addFrozenStateChangeCallback failed (%s); continuing without freeze awareness",
++                  __FUNCTION__, strerror(-ret));
++            mFrozenCallback = nullptr;
++            ret = NO_ERROR;
++        }
+     }
+     return ret;
+ }
