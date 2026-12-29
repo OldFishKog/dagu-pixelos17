@@ -48,6 +48,18 @@ dagu-pixelos17-20261228/            （构建产物目录，见仓库 README）
 
 ---
 
+## 1.5 一键线刷（推荐）
+
+线刷包目录 `dagu-pixelos17-fastboot/`（与 `images/`、`flash_all.sh`、`flash_all.bat`、`SHA256SUMS` 一起分发）：
+脚本同仓库 `fastboot/flash_all.sh`、`fastboot/flash_all.bat`。
+
+```bash
+bash flash_all.sh --wipe    # 首次安装 / 换 ROM（会 fastboot format userdata，清用户数据）
+bash flash_all.sh           # 仅更新系统（保留数据；/data 需已带 encrypt 特性）
+```
+
+Windows：`flash_all.bat --wipe` / `flash_all.bat`。
+
 ## 2. 刷机步骤（fastboot / bootloader）
 
 1. 平板关机 → **长按电源键 10–12 秒** 强制重启 → 黑屏后立刻按住 **音量下 + 电源键** → 进 fastboot

@@ -56,9 +56,13 @@ dagu-pixelos17/
 ├── SHA256SUMS                 ← 最终镜像校验值
 ├── local_manifests/dagu.xml   ← PixelOS 17 repo local manifest
 ├── patches/                   ← 最终源码补丁（NetBpfLoad / BpfHandler / CameraService / fstab / device tree）
+├── fastboot/                  ← 线刷包脚本（flash_all.sh / flash_all.bat；镜像不随仓库分发）
 ├── scripts/                   ← 构建/刷机/抓日志脚本
 └── screenshots/               ← 实机截图（Setup Wizard / 主屏 / 锁屏）
 ```
+
+> **线刷包**：`dagu-pixelos17-fastboot/`（本地生成，4.9GB）包含 `images/`（10 个镜像）+ `flash_all.sh/.bat` + `README.md` + `SHA256SUMS`；
+> 脚本与说明也收录在本仓库 `fastboot/` 与 [FLASH.md](FLASH.md)。镜像不随 GitHub 仓库分发（体积原因）。
 
 ## 快速开始
 
