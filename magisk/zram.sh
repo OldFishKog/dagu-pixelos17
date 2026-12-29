@@ -25,7 +25,9 @@ fi
 
 echo lz4 > "$SYS/comp_algorithm" 2>/dev/null
 echo 8   > "$SYS/max_comp_streams" 2>/dev/null
-bytes=$((size * 1024 * 1024))
+# NOTE: Android's /system/bin/sh (mksh) arithmetic is 32-bit; 2048*1024*1024 overflows.
+# Use awk (double math) to compute the byte count.
+bytes=$(awk "BEGIN{printf \"%.0f\", $size*1048576}")
 echo "$bytes" > "$SYS/disksize" 2>/dev/null || { echo "zram: 设置 disksize 失败"; exit 1; }
 mkswap "$ZRAM" >/dev/null 2>&1 || { echo "zram: mkswap 失败"; exit 1; }
 swapon "$ZRAM" 2>/dev/null || { echo "zram: swapon 失败"; exit 1; }

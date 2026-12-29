@@ -3,7 +3,10 @@
 给 PixelOS 17 (dagu) 用的小模块：在 Magisk 里选择 **zram 交换空间**大小（关闭 / 1 / 2 / 3 / 4 GB），
 选完**立即生效**，开机自动应用（不需要重编 ROM）。
 
-## 安装
+## 安装（首次装完必须重启！）
+
+> ⚠️ 装完模块要**重启**才会激活（Magisk 先放进 `modules_update`，重启后才移到 `modules`）。
+> 没重启时模块是"待生效"状态：没有「操作」按钮、也删不掉。
 
 1. 把 `dagu-zram-magisk.zip` 复制到平板（如 `/sdcard/Download/`）。
 2. 打开 **Magisk** → 底部 **模块** → **从本地安装** → 选 `dagu-zram-magisk.zip` → 安装。
@@ -27,6 +30,9 @@ su -c 'grep -E "SwapTotal|SwapFree" /proc/meminfo'
 # 或不需要 root：adb shell cat /proc/meminfo | grep Swap
 ```
 `SwapTotal` 显示 0 就是关闭，2048 MB 之类就是已启用。
+
+> 首次安装后默认 **2 GB**（`size_mb=2048`）；想换大小在「操作」菜单里选，立即生效。
+> 若「操作」菜单里输入没反应，脚本会退化成"循环切换"：每点一次 0→1→2→3→4 GB 循环。
 
 ## 说明
 
