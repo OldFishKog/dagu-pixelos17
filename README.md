@@ -45,6 +45,7 @@
 | 电话 / SIM | ⚠️ 可能不可用 | QPR2 不再支持很旧的 vendor radio HAL（`IRadio <1.4 is no longer supported`） |
 | 键盘盖 / 手写笔 | 未测 | 内核/框架沿用 LineageOS 24 移植时的适配 |
 | 桌面模式（自由窗口） | ✅ 开发者选项可开关（默认关闭） | Android 17 桌面窗口化本移植改为**默认全屏**，开关见下 |
+| ZRAM 交换空间 | ✅ 开发者选项可选 关闭/1/2/3/4 GB | 2026-12-30 构建新增；**立即生效**（无需重启）、重启保持；见下文 |
 
 ## 目录
 
@@ -56,7 +57,8 @@ dagu-pixelos17/
 ├── FBE-DEBUG-NOTES.md         ← 完整诊断报告（根因、证据、调试历程）
 ├── SHA256SUMS                 ← 最终镜像校验值
 ├── local_manifests/dagu.xml   ← PixelOS 17 repo local manifest
-├── patches/                   ← 最终源码补丁（NetBpfLoad / BpfHandler / CameraService / fstab / device tree / 桌面模式）
+├── patches/                   ← 最终源码补丁（NetBpfLoad / BpfHandler / CameraService / fstab / device tree / 桌面模式 / zram 设置）
+├── magisk/                    ← 免重编的 Magisk 模块（dagu-zram：zram 大小切换，默认 2GB）
 ├── fastboot/                  ← 线刷包脚本（flash_all.sh / flash_all.bat；镜像不随仓库分发）
 ├── scripts/                   ← 构建/刷机/抓日志脚本
 └── screenshots/               ← 实机截图（Setup Wizard / 主屏 / 锁屏）
@@ -95,6 +97,33 @@ adb 等价：`adb shell settings put global override_desktop_experience_features
 - 开：=1 → prop=1 → 出现 `onInit`、`reconnectOrCreateDefaultDesk`、`Changing display#0's windowing mode from fullscreen to freeform`
   日志（锁屏时会 `Keyguard locked; aborting`，解锁后出现 Desk/自由窗口）；
 - 切换后需重启生效（开关本身会弹重启对话框）。
+
+### ZRAM 交换空间（开发者选项，默认关闭）
+
+**用法**：设置 → 系统 → 开发者选项 → 往下滚到 **「ZRAM 交换空间」**（在「窗口管理」分类下面）→ 选
+`关闭 / 1 GB / 2 GB / 3 GB / 4 GB` → **立即生效**（不用重启），重启后保持。
+- 查看：`adb shell cat /proc/meminfo | grep SwapTotal`（0=关闭；2048 MB 之类=已启用）
+- 命令行等价（root）：`su -c 'setprop persist.sys.zram.size_mb 2048'`（0=关）
+
+**实现**（见 [patches/32](patches/32-zram-swap-settings.diff)；设备树提交 `8410cd1`/`c54ebef`）：
+- Settings（`DevelopmentSettingsDashboardFragment.java` 内嵌 `ZramSizePreferenceController`）写
+  `persist.sys.zram.size_mb` → init `on property:persist.sys.zram.size_mb=*` 触发 `zram-config` 服务
+  （`/vendor/bin/zram-setup ${persist.sys.zram.size_mb}`，root，sepolicy 域 `zram_config`）→
+  swapoff → reset → 设 lz4/streams/disksize → 写 swap 头 → swapon；选 0 则 swapoff+reset。
+- 开机：`on property:sys.boot_completed=1` 与持久化属性各触发一次，保证重启后保持。
+- 值通过 init 参数展开（`ExpandArgsAndExecv`）传入，程序不直接读属性 —— 避开
+  `neverallow` 禁止 vendor 域读 `system_prop` 的限制。
+- 顺带修掉原 `init.dagu.rc` 里「开机只写 `disksize=2GB` 却从不 swapon」的死代码。
+- ⚠️ 若之前装过 Magisk 的 `dagu-zram` 模块，刷本版后请**移除该模块并重启**，避免两套 zram 配置互相覆盖。
+
+### 2026-12-30 更新（新 OTA / 线刷包）
+
+- 新 OTA：`PixelOS-17.0-20261230-UNOFFICIAL-dagu.zip`（2.66 GB）
+  SHA256 `f3886072aae0fa07312a3f48696888ae9d3a444e5cfd9859c156bce1d3cdbcc0`
+- 新线刷 ISO：`dagu-pixelos17-fastboot.img`（≈5.5 GB）
+  SHA256 `3a697b30bdec875b0a14f6ae11e4364b990a0356d324d75bd3a074810fae079e`
+- 相对 2026-12-29 版：**新增「ZRAM 交换空间」开发者选项**（下方章节）；桌面模式开关保留。
+- 免重编方案（Magisk 模块，默认 2GB、点「操作」循环切档）见 [magisk/README.md](magisk/README.md)。
 
 ## 快速开始
 
