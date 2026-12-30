@@ -2,7 +2,7 @@
 
 > 适用设备：小米平板 5 Pro 12.4（代号 **dagu**，骁龙 870 / SM8250）
 > 系统：PixelOS 17 QPR2（Android 17，CP4A.261205.010，2026Q4）移植版
-> 构建：2026-12-29（含「开发者选项 → 启用桌面版体验功能」开关，默认关闭）
+> 构建：2026-12-30（含「开发者选项 → 启用桌面版体验功能」开关（默认关闭）+「开发者选项 → ZRAM 交换空间」关闭/1/2/3/4 GB 选择）
 > 前提：设备已解锁 bootloader，且当前在 **slot a**
 
 ---
@@ -11,8 +11,8 @@
 
 | 文件 | 用途 | 大小 | SHA256 |
 |---|---|---|---|
-| `PixelOS-17.0-20261228-UNOFFICIAL-dagu.zip` | **OTA 完整包**（A/B OTA，`payload.bin`） | 2.66 GB | `bc1cb776bf58de3cb6ddd5984b2af9f3a3e250a98de8cb94c9e58616bb0edc46` |
-| `dagu-pixelos17-fastboot.img` | **线刷包整体镜像**（ISO 格式，内含 10 个分区镜像 + 刷机脚本 + 本教程） | ≈ 4.9 GB | 见 `SHA256SUMS.txt` |
+| `PixelOS-17.0-20261230-UNOFFICIAL-dagu.zip` | **OTA 完整包**（A/B OTA，`payload.bin`） | 2.66 GB | `f3886072aae0fa07312a3f48696888ae9d3a444e5cfd9859c156bce1d3cdbcc0` |
+| `dagu-pixelos17-fastboot.img` | **线刷包整体镜像**（ISO 格式，内含 10 个分区镜像 + 刷机脚本 + 本教程） | ≈ 5.5 GB | 见 `SHA256SUMS.txt` |
 
 > **日常刷机推荐用 `dagu-pixelos17-fastboot.img`（线刷，已实机验证）**。
 > OTA 包是 A/B 完整 OTA，可留给系统更新 / recovery sideload 使用（见第 5 节，**未在本机实测 sideload**）。
@@ -148,11 +148,11 @@ fastboot reboot
 
 ## 5. OTA 包（可选，未在本机实测）
 
-`PixelOS-17.0-20261228-UNOFFICIAL-dagu.zip` 是 **A/B 完整 OTA**（内含 `payload.bin`）：
+`PixelOS-17.0-20261230-UNOFFICIAL-dagu.zip` 是 **A/B 完整 OTA**（内含 `payload.bin`）：
 
 ```bash
 adb reboot recovery
-adb sideload PixelOS-17.0-20261228-UNOFFICIAL-dagu.zip
+adb sideload PixelOS-17.0-20261230-UNOFFICIAL-dagu.zip
 ```
 
 - ⚠️ 本机只实测了**线刷**路径；`adb sideload` 未验证，刷机请优先用第 3 节线刷。
@@ -168,6 +168,9 @@ adb sideload PixelOS-17.0-20261228-UNOFFICIAL-dagu.zip
   - 勾选 → 按提示**重启** → 桌面模式（自由窗口 + 桌面壁纸 + 任务栏）
   - 取消勾选 → 重启 → 回到普通全屏平板界面
   - adb 等价：`settings put global override_desktop_experience_features 1`（开）/ `0`（关）+ `adb reboot`
+- **ZRAM 交换空间**（本次新增）：**设置 → 系统 → 开发者选项 → 往下的「ZRAM 交换空间」** → 选 关闭 / 1 GB / 2 GB / 3 GB / 4 GB，**立即生效**（不用重启），重启后保持。
+  - 命令行等价（需 root）：`su -c 'setprop persist.sys.zram.size_mb 2048'`（0=关）；`cat /proc/meminfo | grep SwapTotal` 查看当前 swap 大小。
+  - ⚠️ 若之前装过 Magisk 的 `dagu-zram` 模块，刷本版后请**移除该模块并重启**（否则和系统 zram 设置会互相覆盖）。
 - 确认开机成功：`adb shell getprop sys.boot_completed` 返回 `1`
 - 已知限制：电话/SIM 可能不可用（RIL 限制）；相机/音频/蓝牙/键盘盖未逐项测试；testkey 签名。
 
@@ -197,7 +200,7 @@ adb sideload PixelOS-17.0-20261228-UNOFFICIAL-dagu.zip
 sha256sum -c SHA256SUMS
 
 # OTA / IMG 校验（网盘下载后与 SHA256SUMS.txt 对照）
-sha256sum PixelOS-17.0-20261228-UNOFFICIAL-dagu.zip
+sha256sum PixelOS-17.0-20261230-UNOFFICIAL-dagu.zip
 sha256sum dagu-pixelos17-fastboot.img
 ```
 
@@ -206,4 +209,4 @@ sha256sum dagu-pixelos17-fastboot.img
 
 ---
 
-*本教程随构建 2026-12-29 生成；线刷包 `flash_all.sh` 已在该设备上实机跑通（无 `--wipe` 保留数据，`boot_completed=1`），桌面模式开关已在 UI 上验证开/关。*
+*本教程随构建 2026-12-30 生成；线刷包 `flash_all.sh` 已在该设备上实机跑通（无 `--wipe` 保留数据，`boot_completed=1`），桌面模式开关已在 UI 上验证开/关。*
