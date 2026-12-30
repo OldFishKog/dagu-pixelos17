@@ -2,7 +2,7 @@
 
 > 适用设备：小米平板 5 Pro 12.4（代号 **dagu**，骁龙 870 / SM8250）
 > 系统：PixelOS 17 QPR2（Android 17，CP4A.261205.010，2026Q4）移植版
-> 构建：2026-12-30（含「开发者选项 → 启用桌面版体验功能」开关（默认关闭）+「开发者选项 → ZRAM 交换空间」关闭/1/2/3/4 GB 选择）
+> 构建：2026-12-30（修复：ZRAM 设置真正生效 + 重启保持；新增：用户安装应用也有「停用」按钮；含「开发者选项 → 启用桌面版体验功能」开关（默认关闭）+「开发者选项 → ZRAM 交换空间」关闭/1/2/3/4 GB 选择）
 > 前提：设备已解锁 bootloader，且当前在 **slot a**
 
 ---
@@ -11,7 +11,7 @@
 
 | 文件 | 用途 | 大小 | SHA256 |
 |---|---|---|---|
-| `PixelOS-17.0-20261230-UNOFFICIAL-dagu.zip` | **OTA 完整包**（A/B OTA，`payload.bin`） | 2.66 GB | `f3886072aae0fa07312a3f48696888ae9d3a444e5cfd9859c156bce1d3cdbcc0` |
+| `PixelOS-17.0-20261230-UNOFFICIAL-dagu.zip` | **OTA 完整包**（A/B OTA，`payload.bin`） | 2.66 GB | `eef288afacc39f9479d5e90b5646b9adebf2b7c752f14c452f252d7ffa4ab7ac` |
 | `dagu-pixelos17-fastboot.img` | **线刷包整体镜像**（ISO 格式，内含 10 个分区镜像 + 刷机脚本 + 本教程） | ≈ 5.5 GB | 见 `SHA256SUMS.txt` |
 
 > **日常刷机推荐用 `dagu-pixelos17-fastboot.img`（线刷，已实机验证）**。
@@ -168,9 +168,14 @@ adb sideload PixelOS-17.0-20261230-UNOFFICIAL-dagu.zip
   - 勾选 → 按提示**重启** → 桌面模式（自由窗口 + 桌面壁纸 + 任务栏）
   - 取消勾选 → 重启 → 回到普通全屏平板界面
   - adb 等价：`settings put global override_desktop_experience_features 1`（开）/ `0`（关）+ `adb reboot`
-- **ZRAM 交换空间**（本次新增）：**设置 → 系统 → 开发者选项 → 往下的「ZRAM 交换空间」** → 选 关闭 / 1 GB / 2 GB / 3 GB / 4 GB，**立即生效**（不用重启），重启后保持。
+- **ZRAM 交换空间**：**设置 → 系统 → 开发者选项 → 往下的「ZRAM 交换空间」** → 选 关闭 / 1 GB / 2 GB / 3 GB / 4 GB，**立即生效**（不用重启），重启后保持。
+  - 切换大小时需要把旧 swap 里的数据换回内存，**可能要等几秒到 1 分钟**才生效（`cat /proc/meminfo | grep SwapTotal` 可确认）。
   - 命令行等价（需 root）：`su -c 'setprop persist.sys.zram.size_mb 2048'`（0=关）；`cat /proc/meminfo | grep SwapTotal` 查看当前 swap 大小。
+  - 开机时 vendor 的 `init.qcom.post_boot.sh` 会先把 zram 设成内存的 50%（本机 3 GB），随后系统的 zram-config 会按你的设置覆盖，所以重启后看到的是你选的值。
   - ⚠️ 若之前装过 Magisk 的 `dagu-zram` 模块，刷本版后请**移除该模块并重启**（否则和系统 zram 设置会互相覆盖）。
+- **应用「停用」**（本版新增）：**设置 → 应用 → 任一应用 → 应用信息** → 顶部按钮里现在**对用户安装的 app 也有「停用」**（之前只有系统应用才有）。
+  - 点「停用」→ 确认 → 应用立即隐藏并停止运行，数据保留；再进应用信息点「启用」可恢复。
+  - 命令行等价（需 root）：`su -c 'pm disable-user --user 0 <包名>'`（停用）/ `su -c 'pm enable <包名>'`（启用）；`su -c 'pm list packages -d'` 查看已停用。
 - 确认开机成功：`adb shell getprop sys.boot_completed` 返回 `1`
 - 已知限制：电话/SIM 可能不可用（RIL 限制）；相机/音频/蓝牙/键盘盖未逐项测试；testkey 签名。
 

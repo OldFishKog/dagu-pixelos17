@@ -45,7 +45,8 @@
 | 电话 / SIM | ⚠️ 可能不可用 | QPR2 不再支持很旧的 vendor radio HAL（`IRadio <1.4 is no longer supported`） |
 | 键盘盖 / 手写笔 | 未测 | 内核/框架沿用 LineageOS 24 移植时的适配 |
 | 桌面模式（自由窗口） | ✅ 开发者选项可开关（默认关闭） | Android 17 桌面窗口化本移植改为**默认全屏**，开关见下 |
-| ZRAM 交换空间 | ✅ 开发者选项可选 关闭/1/2/3/4 GB | 2026-12-30 构建新增；**立即生效**（无需重启）、重启保持；见下文 |
+| ZRAM 交换空间 | ✅ 开发者选项可选 关闭/1/2/3/4 GB | 2026-12-30 构建；**立即生效**（切换需数秒~1 分钟）、重启保持；见下文 |
+| 应用「停用」 | ✅ 用户安装 app 也可停用/启用 | 2026-12-30 构建新增：应用信息页给用户 app 也加「停用」按钮（上游仅系统应用有）；见下文 |
 
 ## 目录
 
@@ -104,25 +105,48 @@ adb 等价：`adb shell settings put global override_desktop_experience_features
 `关闭 / 1 GB / 2 GB / 3 GB / 4 GB` → **立即生效**（不用重启），重启后保持。
 - 查看：`adb shell cat /proc/meminfo | grep SwapTotal`（0=关闭；2048 MB 之类=已启用）
 - 命令行等价（root）：`su -c 'setprop persist.sys.zram.size_mb 2048'`（0=关）
+- 切换大小需要 `swapoff`（把旧 swap 里的页换回内存），**可能要等几秒到 1 分钟**；
+  在切换完成前再改一次会被忽略（init 的 oneshot 服务还在运行），等它完成后再设一次即可。
 
-**实现**（见 [patches/32](patches/32-zram-swap-settings.diff)；设备树提交 `8410cd1`/`c54ebef`）：
+**实现**（见 [patches/32](patches/32-zram-swap-settings.diff) + [patches/33](patches/33-zram-fixes-20261230.diff)；
+设备树提交 `8410cd1`/`c54ebef`/`c680a7a`/`6fbc863`）：
 - Settings（`DevelopmentSettingsDashboardFragment.java` 内嵌 `ZramSizePreferenceController`）写
   `persist.sys.zram.size_mb` → init `on property:persist.sys.zram.size_mb=*` 触发 `zram-config` 服务
   （`/vendor/bin/zram-setup ${persist.sys.zram.size_mb}`，root，sepolicy 域 `zram_config`）→
   swapoff → reset → 设 lz4/streams/disksize → 写 swap 头 → swapon；选 0 则 swapoff+reset。
-- 开机：`on property:sys.boot_completed=1` 与持久化属性各触发一次，保证重启后保持。
 - 值通过 init 参数展开（`ExpandArgsAndExecv`）传入，程序不直接读属性 —— 避开
   `neverallow` 禁止 vendor 域读 `system_prop` 的限制。
+- 2026-12-30 修复（`patches/33`）：
+  - sepolicy 放行 `/dev/block/zram0` 的 `swap_block_device` 标签（`mmd_setup.te` 同款写法），
+    否则 `swapoff` 被 SELinux 拒绝（`Permission denied`）；
+  - `PRODUCT_SYSTEM_PROPERTIES += persist.sys.zram.size_mb=0` 提供默认值，避免首次开机属性不存在时
+    init 展开 `${...}` 直接失败（`cannot expand arguments`）；
+  - `vendor.post_boot.parsed=1` 时再 `start zram-config`：vendor 的 `init.qcom.post_boot.sh`
+    会在开机时把 zram 设成内存 50%（本机 3 GB）并 swapon，重排后由我们的设置覆盖。
 - 顺带修掉原 `init.dagu.rc` 里「开机只写 `disksize=2GB` 却从不 swapon」的死代码。
 - ⚠️ 若之前装过 Magisk 的 `dagu-zram` 模块，刷本版后请**移除该模块并重启**，避免两套 zram 配置互相覆盖。
+
+### 应用「停用」（用户安装 app 也可用）
+
+**用法**：设置 → 应用 → 任一应用 → 应用信息 → 顶部按钮里现在**对用户安装的 app 也有「停用」**
+（上游 Android 17 的 SPA App info 页面只对系统应用显示）。
+- 点「停用」→ 确认 → 应用立即隐藏并停止运行、数据保留；再进应用信息点「启用」可恢复。
+- 命令行等价（root）：`su -c 'pm disable-user --user 0 <包名>'`（停用）/ `su -c 'pm enable <包名>'`（启用）；
+  `su -c 'pm list packages -d'` 查看已停用。
+- 实现（见 [patches/34](patches/34-settings-disable-user-apps.diff)）：去掉
+  `packages/apps/Settings/.../spa/app/appinfo/AppDisableButton.kt` 里 `if (!app.isSystemApp) return null`
+  限制；`canBeDisabled()` 的系统应用保护判定保持不变（platform 签名/essential/launcher/DO/PO 等仍不可停用）。
 
 ### 2026-12-30 更新（新 OTA / 线刷包）
 
 - 新 OTA：`PixelOS-17.0-20261230-UNOFFICIAL-dagu.zip`（2.66 GB）
-  SHA256 `f3886072aae0fa07312a3f48696888ae9d3a444e5cfd9859c156bce1d3cdbcc0`
+  SHA256 `eef288afacc39f9479d5e90b5646b9adebf2b7c752f14c452f252d7ffa4ab7ac`
 - 新线刷 ISO：`dagu-pixelos17-fastboot.img`（≈5.5 GB）
-  SHA256 `3a697b30bdec875b0a14f6ae11e4364b990a0356d324d75bd3a074810fae079e`
-- 相对 2026-12-29 版：**新增「ZRAM 交换空间」开发者选项**（下方章节）；桌面模式开关保留。
+  SHA256 `9a60457b51484143297a293fa1d4bcbb5072eaba1691ffe43045e2de2920799c`
+- 相对 2026-12-29 版：**新增「ZRAM 交换空间」开发者选项** + **用户 app「停用」按钮**；桌面模式开关保留。
+- 相对 2026-12-30 初版（22:48，SHA `f38860…`）：修复 ZRAM 设置不生效的三个问题
+  （sepolicy `swap_block_device`、默认属性、qcom post_boot 3GB 覆盖）；用户 app 增加「停用」。
+  已在设备 `ee03886b` 上实机验证：设置 2GB → `SwapTotal=2097148 kB` ✓、重启保持 ✓、停用/启用 ✓。
 - 免重编方案（Magisk 模块，默认 2GB、点「操作」循环切档）见 [magisk/README.md](magisk/README.md)。
 
 ## 快速开始

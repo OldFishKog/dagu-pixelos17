@@ -1,0 +1,23 @@
+commit a7dc868fb215e3e46d9214528f73b045639843c3
+Author: OldFish <oldfishkog@qq.com>
+Date:   Wed Dec 30 23:30:59 2026 +0800
+
+    Settings: allow Disable (停用) button for user-installed apps in SPA app info
+    
+    Change-Id: I58b31c8447c973bb5d5a1b38698a2d87c3ac7bb7
+
+diff --git a/src/com/android/settings/spa/app/appinfo/AppDisableButton.kt b/src/com/android/settings/spa/app/appinfo/AppDisableButton.kt
+index fd836c7af82..a2ad3960426 100644
+--- a/src/com/android/settings/spa/app/appinfo/AppDisableButton.kt
++++ b/src/com/android/settings/spa/app/appinfo/AppDisableButton.kt
+@@ -47,8 +47,8 @@ class AppDisableButton(private val packageInfoPresenter: PackageInfoPresenter) {
+ 
+     @Composable
+     fun getActionButton(app: ApplicationInfo): ActionButton? {
+-        if (!app.isSystemApp) return null
+-
++        // PixelOS: allow disabling user-installed apps too (like "freeze" apps);
++        // upstream AOSP only exposes the Disable button for system apps.
+         return when {
+             app.enabled && !app.isDisabledUntilUsed -> {
+                 disableButton(app)

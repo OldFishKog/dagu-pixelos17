@@ -80,3 +80,19 @@
 - adb 切换：`settings put global override_desktop_experience_features 1|0` + `reboot`；状态看
   `getprop persist.wm.debug.desktop_experience_devopts`。需重启生效。
 - 说明：此前 overlay 强制关闭方案（`config_isDesktopModeSupported=false`）已回退——只能永久关、不能保留开关。
+
+### 33-zram-fixes-20261230.diff（2026-12-30）
+`device/xiaomi/dagu`（`c54ebef` / `c680a7a` / `6fbc863`，接在 32 之后）
+- `zram-setup.c` 改为从 argv[1] 读目标大小（init 展开 `persist.sys.zram.size_mb`），程序不直接读属性（避开 `system_prop` neverallow）；对应 `init.dagu.rc` 服务行改为 `${persist.sys.zram.size_mb}`。
+- sepolicy `hal_xiaomi_services.te`：`/dev/block/zram0` 实际标签是 `swap_block_device`（不是 `ram_device`），
+  放行 `{ ram_device swap_block_device }:blk_file rw_file_perms`，否则 swapoff 被 SELinux 拒绝。
+- `device.mk`：`PRODUCT_SYSTEM_PROPERTIES += persist.sys.zram.size_mb=0` 默认值，避免首次开机属性不存在时
+  init 展开 `${...}` 失败（`cannot expand arguments`）。
+- `init.dagu.rc`：在 `on property:vendor.post_boot.parsed=1` 里再 `start zram-config` —— vendor 的
+  `init.qcom.post_boot.sh` 开机会把 zram 设成内存 50%（本机 3 GB）并 swapon，重排后由本设置覆盖。
+
+### 34-settings-disable-user-apps.diff（2026-12-30）
+`packages/apps/Settings`（`a7dc868fb21`）
+- `src/com/android/settings/spa/app/appinfo/AppDisableButton.kt`：去掉 `if (!app.isSystemApp) return null`，
+  用户安装的 app 在「应用信息」页也显示「停用」/「启用」按钮（= `pm disable-user` 同款，数据保留）。
+- `canBeDisabled()` 的系统保护判定（platform 签名 / essential / launcher / DO-PO 等）保持不变。

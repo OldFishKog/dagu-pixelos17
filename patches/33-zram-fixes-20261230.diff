@@ -1,0 +1,100 @@
+diff --git a/device.mk b/device.mk
+index c74d52a..49ba310 100644
+--- a/device.mk
++++ b/device.mk
+@@ -98,6 +98,10 @@ PRODUCT_COPY_FILES += \
+ PRODUCT_PACKAGES += \
+     androidx.window.extensions
+ 
++# Default zram size property (0 = off); lets init expand
++# ${persist.sys.zram.size_mb} for the zram-config service even before it is set.
++PRODUCT_SYSTEM_PROPERTIES += persist.sys.zram.size_mb=0
++
+ # Shipping API level
+ PRODUCT_SHIPPING_API_LEVEL := 31
+ 
+diff --git a/rootdir/etc/init.dagu.rc b/rootdir/etc/init.dagu.rc
+index f1161b2..42e3a97 100644
+--- a/rootdir/etc/init.dagu.rc
++++ b/rootdir/etc/init.dagu.rc
+@@ -16,6 +16,9 @@ on property:vendor.post_boot.parsed=1
+     write /sys/block/zram0/comp_algorithm lz4
+     write /sys/block/zram0/max_comp_streams 8
+     write /proc/sys/vm/page-cluster 0
++    # NOTE: vendor init.qcom.post_boot.sh sets zram to 50% RAM (3GB) & swaps on;
++    # re-apply our configured size/off AFTER it so Developer options > ZRAM wins.
++    start zram-config
+ 
+ on property:sys.boot_completed=1
+     # Configure zram swap from persist.sys.zram.size_mb (0 = disabled)
+@@ -26,7 +29,7 @@ on property:persist.sys.zram.size_mb=*
+     # Re-apply zram whenever the "ZRAM swap size" developer option changes
+     start zram-config
+ 
+-service zram-config /vendor/bin/zram-setup
++service zram-config /vendor/bin/zram-setup ${persist.sys.zram.size_mb}
+     class main
+     user root
+     group root
+diff --git a/sepolicy/private/hal_xiaomi_services.te b/sepolicy/private/hal_xiaomi_services.te
+index 2fc7801..838e89f 100644
+--- a/sepolicy/private/hal_xiaomi_services.te
++++ b/sepolicy/private/hal_xiaomi_services.te
+@@ -89,16 +89,13 @@ type zram_config_exec, vendor_file_type, exec_type, file_type;
+ 
+ init_daemon_domain(zram_config)
+ 
+-# Read persist.sys.zram.size_mb
+-get_prop(zram_config, system_prop)
+-
+ # zram sysfs: comp_algorithm / max_comp_streams / disksize / reset
+ allow zram_config sysfs_zram:dir search;
+ allow zram_config sysfs_zram:file rw_file_perms;
+ 
+ # /dev/block/zram0 (ram_device) for the swap header and swapon/swapoff
+ allow zram_config block_device:dir search;
+-allow zram_config ram_device:blk_file rw_file_perms;
++allow zram_config { ram_device swap_block_device }:blk_file rw_file_perms;
+ 
+ # swapon()/swapoff() syscalls
+ allow zram_config self:capability sys_admin;
+diff --git a/zram/zram-setup.c b/zram/zram-setup.c
+index 3f413fd..581d4c9 100644
+--- a/zram/zram-setup.c
++++ b/zram/zram-setup.c
+@@ -17,8 +17,9 @@
+ /*
+  * zram-setup: (re)configure /dev/block/zram0 as swap from a system property.
+  *
+- * Reads persist.sys.zram.size_mb (set from Settings > Developer options >
+- * "ZRAM swap size") and applies it immediately:
++ * Takes the size in MB as argv[1] (init expands ${persist.sys.zram.size_mb},
++ * set from Settings > Developer options > "ZRAM swap size") and applies it
++ * immediately:
+  *   - 0      -> disable zram (swapoff + reset)
+  *   - N > 0  -> enable zram with N MB (swapoff, reset, set lz4/streams,
+  *               set disksize, write swap header, swapon)
+@@ -43,7 +44,6 @@
+ 
+ #define ZRAM_DEV    "/dev/block/zram0"
+ #define ZRAM_SYSFS  "/sys/block/zram0"
+-#define PROP_SIZE   "persist.sys.zram.size_mb"
+ #define MAX_SIZE_MB 8192
+ #define PAGE_SIZE_  4096
+ 
+@@ -131,10 +131,11 @@ static int format_swap(uint64_t size_bytes) {
+     return ret;
+ }
+ 
+-int main(void) {
+-    char prop[PROP_VALUE_MAX] = "0";
+-    const int plen = __system_property_get(PROP_SIZE, prop);
+-    long size_mb = (plen > 0) ? strtol(prop, NULL, 10) : 0;
++int main(int argc, char **argv) {
++    long size_mb = 0;
++    if (argc > 1 && argv[1] != NULL && argv[1][0] != '\0') {
++        size_mb = strtol(argv[1], NULL, 10);
++    }
+     if (size_mb < 0) size_mb = 0;
+     if (size_mb > MAX_SIZE_MB) size_mb = MAX_SIZE_MB;
+     const uint64_t size_bytes = (uint64_t)size_mb * 1024ULL * 1024ULL;
