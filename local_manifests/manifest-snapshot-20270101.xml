@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <manifest>
   <remote name="aosp" fetch="https://android.googlesource.com" review="https://android-review.googlesource.com/"/>
-  <remote name="github" fetch=".." review="review.pixelos.net" revision="refs/heads/seventeen-qpr2"/>
+  <remote name="github" fetch="https://github.com/" review="review.pixelos.net" revision="refs/heads/seventeen-qpr2"/>
   <remote name="gitlab" fetch="https://gitlab.com/" revision="seventeen-qpr2"/>
   
   <default remote="aosp" revision="refs/tags/android-17.0.0_r2" sync-j="4"/>
@@ -1271,4 +1271,8 @@
   </project>
   
   <contactinfo bugurl="go/repo-bug"/>
+  <project name="OldFishKog/android_device_xiaomi_dagu" path="device/xiaomi/dagu" remote="github" revision="77e32fcb51bc640142ab0e4bb9825bd8c8b3084f" upstream="refs/heads/lineage-24.0" />
+  <project name="OldFishKog/android_device_xiaomi_sm8250-common" path="device/xiaomi/sm8250-common" remote="github" revision="549609f3b60f9ae0a5d254a0ddd1fa890c4bdc7f" upstream="refs/heads/dagu-24.0" />
+  <project name="OldFishKog/android_kernel_xiaomi_sm8250" path="kernel/xiaomi/sm8250" remote="github" revision="3f3ff0b04b1747afb13e3d2c16fb1f82bfc4cf7e" upstream="refs/heads/dagu-24.0" />
+  <project name="OldFishKog/PenSoc" path="packages/apps/PenSoc" remote="github" revision="52465ebab3a438bdc96b03a55ac3cb164285fb12" upstream="refs/heads/main" />
 </manifest>

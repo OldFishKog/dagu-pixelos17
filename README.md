@@ -188,14 +188,19 @@ adb 等价：`adb shell settings put global override_desktop_experience_features
 # 0. 环境：Linux x86_64，~250 GB 磁盘，16 GB+ 内存，已装 repo/git/JDK 等
 #    （AOSP 源码可用清华镜像加速：git config --global url."https://mirrors.tuna.tsinghua.edu.cn/git/AOSP/".insteadOf https://android.googlesource.com/）
 
-# 1. 同步 PixelOS 17 QPR2 源码树 + dagu 仓库（local manifest 指向 OldFishKog 的 device/kernel）
-repo init -u https://github.com/PixelOS-AOSP/android_manifest.git -b seventeen-qpr2
-mkdir -p .repo/local_manifests
-cp /path/to/dagu-pixelos17/local_manifests/dagu.xml .repo/local_manifests/
+# 1. 同步源码树
+#    方式 A（推荐，与 2027-01-01 构建完全一致）：用本仓库的源码快照 manifest（1239 个项目全部固定 SHA，
+#    含 OldFishKog 的 dagu/sm8250-common/kernel/PenSoc；github 远端已写成绝对 URL）：
+repo init -u https://github.com/OldFishKog/dagu-pixelos17.git -b main -m local_manifests/manifest-snapshot-20270101.xml
 repo sync -c -j8        # 首次约 1–2 小时（约 200 GB）
-#    如需与 2027-01-01 构建完全一致的源码快照，可用仓库里的 manifest 快照（固定全部 1235 个项目的 SHA）：
-#      repo init -u https://github.com/PixelOS-AOSP/android_manifest.git -b seventeen-qpr2 -m local_manifests/manifest-snapshot-20270101.xml
-#    （或同步后对照 local_manifests/manifest-snapshot-20270101.xml 检查关键项目版本）
+#    方式 B（跟随上游最新）：repo init PixelOS manifest 后把 dagu 仓库手动克隆到对应路径
+#      repo init -u https://github.com/PixelOS-AOSP/android_manifest.git -b seventeen-qpr2
+#      repo sync -c -j8
+#      git clone https://github.com/OldFishKog/android_device_xiaomi_dagu.git        device/xiaomi/dagu
+#      git clone https://github.com/OldFishKog/android_device_xiaomi_sm8250-common.git device/xiaomi/sm8250-common
+#      git clone https://github.com/OldFishKog/android_kernel_xiaomi_sm8250.git      kernel/xiaomi/sm8250
+#      git clone https://github.com/OldFishKog/PenSoc.git                            packages/apps/PenSoc
+#      （旧的 local_manifests/dagu.xml 也可用于把它们交给 repo 管理，配置本地 manifest 后 repo sync）
 
 # 2. 应用补丁（上游仓库的改动；见 patches/README.md）
 #    脚本会自动跳过已应用的补丁，可重复运行：
