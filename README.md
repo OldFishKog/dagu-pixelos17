@@ -139,6 +139,18 @@ adb 等价：`adb shell settings put global override_desktop_experience_features
   `packages/apps/Settings/.../spa/app/appinfo/AppDisableButton.kt` 里 `if (!app.isSystemApp) return null`
   限制；`canBeDisabled()` 的系统应用保护判定保持不变（platform 签名/essential/launcher/DO/PO 等仍不可停用）。
 
+### 2027-01-01 更新（手写笔：新 OTA / 线刷包）
+
+- 新 OTA：`PixelOS-17.0-20270101-UNOFFICIAL-dagu.zip`（2.67 GB）
+  SHA256 `f199b0e14e0ae0d6cf5d029a8418ca47356dd191f68585a8dfea6d497840dafe`
+- 新线刷 ISO：`dagu-pixelos17-fastboot.img`（≈ 5.7 GB）
+  SHA256 `0bdf44d78d2cf0a25e425cf199d6f797b27ef75aa5cc7a5831be9418624e1e44`
+- 相对 2026-12-30 版：**手写笔断触修复**（内核：原厂触控固件 + 16ms hover 去抖，快写/连笔不再断；内核 `3f3ff0b04`）
+  + **手写笔电量显示**（设置→已连接的设备→手写笔、状态栏图标、「始终显示电量」开关、低电量阈值 5/10/15/20%、
+  低电量/充电通知、桌面小部件、QS 磁贴；补丁 `patches/35/36/37`，PenSoc 独立仓库 `OldFishKog/PenSoc`）。
+- 线刷包 images/ 新增可选 `boot_magisk_new.img`（保留 Magisk root 的 boot；默认 `boot.img` 无 root）。
+- 已在设备 `ee03886b` 上实机验证：断触（Jnotes 快写/连笔）连续、电量/开关/阈值/小部件/QS/通知全部正常、`su` 正常。
+
 ### 2026-12-30 更新（新 OTA / 线刷包）
 
 - 新 OTA：`PixelOS-17.0-20261230-UNOFFICIAL-dagu.zip`（2.66 GB）
