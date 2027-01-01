@@ -114,6 +114,7 @@
 
 ### 37-pensoc-app.diff（2027-01-01）
 `packages/apps/PenSoc`（**新增应用**，38 个文件，全程序化 UI + 资源）
+> 也提供独立仓库：<https://github.com/OldFishKog/PenSoc>（`main`，含 README）
 - MD3 Expressive 设置页（动态 Material You 色、Hero 卡、M3 自绘开关、5/10/15/20% 阈值 MD3 对话框）、
   `PenSocActivity` / `PenSocWidgetProvider`（2×1 与紧凑布局）/ `PenSocTileService`（QS 磁贴）/
   `PenSocNotification`（低电量 ≤ 阈值、吸附/充电，带进度条）。

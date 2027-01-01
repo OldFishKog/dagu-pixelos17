@@ -26,6 +26,7 @@
 | [android_device_xiaomi_sm8250-common](https://github.com/OldFishKog/android_device_xiaomi_sm8250-common) | `dagu-24.0` | sm8250 公共设备树（含 PixelOS 适配 + raw-key FBE fstab） |
 | [android_kernel_xiaomi_sm8250](https://github.com/OldFishKog/android_kernel_xiaomi_sm8250) | `dagu-24.0` | 内核 4.19.325（dagu 适配、键盘 CapsLock LED、音频等） |
 | [dagu-pixelos17](https://github.com/OldFishKog/dagu-pixelos17)（本仓库） | `main` | 文档、local manifest、修复补丁、构建/刷机脚本 |
+| [PenSoc](https://github.com/OldFishKog/PenSoc) | `main` | 手写笔电量应用（MD3 Expressive 设置页 / 通知 / 小部件 / QS 磁贴） |
 
 > `frameworks/base` 保持 PixelOS 上游，键盘盖/平板模式/手写笔状态栏补丁作为 [patches/30](patches/30-frameworks-base-keyboard-cover.diff)、[patches/35](patches/35-frameworks-base-stylus-battery.diff) 提供；手写笔设置入口与 PenSoc 应用见 patches/36、37。
 > 不包含任何 MIUI 专有二进制（vendor blob 请自行从 MIUI ROM 提取）。
