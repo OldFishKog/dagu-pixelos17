@@ -168,21 +168,78 @@ adb 等价：`adb shell settings put global override_desktop_experience_features
 > 📖 **线刷教程**：[TUTORIAL.md](TUTORIAL.md)（含网盘文件说明、打开 IMG、一键脚本、手动命令、FAQ、桌面模式开关）
 
 
+### 从 GitHub 重新编译的完整步骤
+
+**仓库构成（都在 GitHub）**
+
+| 组件 | 位置 |
+|---|---|
+| 内核 + Himax 固件 | `OldFishKog/android_kernel_xiaomi_sm8250` @ `dagu-24.0` |
+| 设备树（dagu） | `OldFishKog/android_device_xiaomi_dagu` @ `lineage-24.0` |
+| 设备树（sm8250-common） | `OldFishKog/android_device_xiaomi_sm8250-common` @ `dagu-24.0` |
+| PenSoc 应用 | `OldFishKog/PenSoc` @ `main`（也见 `patches/37`） |
+| frameworks/base、Settings、av、Connectivity、hardware/xiaomi 的改动 | 本仓库 `patches/`（上游保持 PixelOS/LineageOS 原样） |
+| 文档 / 脚本 / local manifest / 线刷脚本 | 本仓库 |
+
+**步骤**
+
 ```bash
-# 1. 初始化 PixelOS 17 QPR2 源码树并同步（示例）
+# 0. 环境：Linux x86_64，~250 GB 磁盘，16 GB+ 内存，已装 repo/git/JDK 等
+#    （AOSP 源码可用清华镜像加速：git config --global url."https://mirrors.tuna.tsinghua.edu.cn/git/AOSP/".insteadOf https://android.googlesource.com/）
+
+# 1. 同步 PixelOS 17 QPR2 源码树 + dagu 仓库（local manifest 指向 OldFishKog 的 device/kernel）
 repo init -u https://github.com/PixelOS-AOSP/android_manifest.git -b seventeen-qpr2
-cp local_manifests/dagu.xml .repo/local_manifests/
-repo sync -c -j8
+mkdir -p .repo/local_manifests
+cp /path/to/dagu-pixelos17/local_manifests/dagu.xml .repo/local_manifests/
+repo sync -c -j8        # 首次约 1–2 小时（约 200 GB）
 
-# 2. 应用补丁（patches/ 下的 .diff；设备树改动已在 OldFishKog 仓库中）
-#    见 patches/README.md
+# 2. 应用补丁（在源码根目录执行；见 patches/README.md 每节说明）
+#    只改上游仓库的补丁：10/11 → packages/modules/Connectivity；12 → frameworks/av；
+#    30/35 → frameworks/base；31/32/34/36 → packages/apps/Settings；
+#    37 → 新建 packages/apps/PenSoc（或直接 git clone OldFishKog/PenSoc 到 packages/apps/PenSoc）；
+#    38 → hardware/xiaomi（可选：移除 RemoteButtons/红外 app）
+#    注意：20/21/22 与 32/33 中属于 device/xiaomi/dagu、device/xiaomi/sm8250-common 的改动
+#          已在 OldFishKog 的设备树仓库里，不要再应用（会冲突）。
+cd packages/modules/Connectivity && git apply /path/to/patches/10-*.diff /path/to/patches/11-*.diff && cd -
+cd frameworks/av && git apply /path/to/patches/12-*.diff && cd -
+cd frameworks/base && git apply /path/to/patches/30-*.diff /path/to/patches/31-*.diff /path/to/patches/35-*.diff && cd -
+cd packages/apps/Settings && git apply /path/to/patches/31-*.diff 2>/dev/null || true
+#   ↑ 31 是 frameworks/base + Settings 的合并补丁：只应用属于 Settings 的部分（git apply --include='src/*'）
+cd packages/apps/Settings && git apply --include='src/*' /path/to/patches/31-desktop-mode-dev-option.diff
+cd packages/apps/Settings && git apply /path/to/patches/32-*.diff /path/to/patches/34-*.diff /path/to/patches/36-*.diff && cd -
+git clone https://github.com/OldFishKog/PenSoc.git packages/apps/PenSoc
 
-# 3. 构建
-./scripts/final-build.sh
+# 3. 手写笔 Proprietary blobs（vendor/xiaomi，约 906 MB，**不在 GitHub 上**）
+#    二选一：
+#    a) 解压备份（发布包同目录提供 vendor_xiaomi-blobs.tar.zst）：
+#         tar --zstd -xf vendor_xiaomi-blobs.tar.zst -C .        # 得到 vendor/xiaomi/{dagu,sm8250-common}
+#    b) 从原厂 MIUI 镜像重新提取（需要 stock 镜像：dagu-backup-original/ 里的 vendor_a.img 等，
+#       或完整 MIUI ROM）：
+#         cd device/xiaomi/dagu && ./extract-files.py --help      # 见工具说明，输出到 vendor/xiaomi/dagu
+#         cd device/xiaomi/sm8250-common && ./extract-files.py    # 输出到 vendor/xiaomi/sm8250-common
 
-# 4. 刷机（必须重新格式化 userdata，见 FLASH.md）
+# 4. 构建（产物在 out/target/product/dagu/，out 可软链到其它盘）
+ln -s /path/to/big-disk/pixelos-out out
+./scripts/build-pixelos.sh bacon          # = source build/envsetup.sh; breakfast dagu; make bacon -j8
+# 或手动： source build/envsetup.sh && lunch custom_dagu-cp4a-userdebug && make bacon -j8
+# 首次完整编译约 1–2 小时；仅改内核/框架时为增量（几分钟~20 分钟）。
+
+# 5. 打包线刷包（可选）
+#    fastboot/ 目录 + out/*.img 组成线刷包；ISO 用 xorriso 生成（-V dagu-pixelos17-fastboot，根目录 dagu-pixelos17-fastboot/）
+#    OTA = out/target/product/dagu/custom_dagu-ota.zip
+
+# 6. 刷机（必须重新格式化 userdata，见 FLASH.md）
 ./scripts/final-flash.sh
 ```
+
+### 不在 GitHub 上的东西（删本地数据前请保留）
+
+| 项目 | 位置 / 说明 |
+|---|---|
+| `vendor/xiaomi`（906 MB 专有 blob） | 已打包为 `vendor_xiaomi-blobs.tar.zst` 放在发布目录（`dagu-pixelos17-release-20270101/`）；也可用原厂镜像重新提取 |
+| 发布包（OTA / 线刷 ISO） | `dagu-pixelos17-release-20270101/`（及上一版 `dagu-pixelos17-release-20261229/`） |
+| 原厂 MIUI 镜像（提取 blob / 回滚用） | `dagu-backup-original/`（boot/system/vendor/vbmeta 等，2 GB） |
+| 刷机工具脚本 | `fastboot/flash_all.sh/.bat`、`scripts/`（已在仓库） |
 
 ## 许可
 

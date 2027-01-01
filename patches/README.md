@@ -128,3 +128,8 @@
   **原厂触控固件 + hover 去抖**，解决快写短笔画被切成碎段/小点（用户实测「基本完美」）。
 - `android_device_xiaomi_dagu` `lineage-24.0`：`9c1174a`/`118db77`/`77e32fc`（pen-soc daemon + sepolicy +
   default-permissions + 吸附/充电状态）以及之前的 zram 提交。
+
+### 38-hardware-xiaomi-remove-RemoteButtons.diff（2027-01-01）
+`hardware/xiaomi`（LineageOS 上游 `lineage-24.0`）
+- 删除 `packages/RemoteButtons/`（5 个文件：Xiaomi 红外遥控 app；dagu 无红外，移植时移除，可选）。
+- 注：新同步的树里默认有该目录，构建时如不需要可应用本补丁（或忽略，不影响启动）。
