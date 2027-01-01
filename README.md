@@ -180,6 +180,7 @@ adb 等价：`adb shell settings put global override_desktop_experience_features
 | PenSoc 应用 | `OldFishKog/PenSoc` @ `main`（也见 `patches/37`） |
 | frameworks/base、Settings、av、Connectivity、hardware/xiaomi 的改动 | 本仓库 `patches/`（上游保持 PixelOS/LineageOS 原样） |
 | 文档 / 脚本 / local manifest / 线刷脚本 | 本仓库 |
+| 源码快照（全部 1235 个项目的 commit SHA） | `local_manifests/manifest-snapshot-20270101.xml` |
 
 **步骤**
 
@@ -192,6 +193,9 @@ repo init -u https://github.com/PixelOS-AOSP/android_manifest.git -b seventeen-q
 mkdir -p .repo/local_manifests
 cp /path/to/dagu-pixelos17/local_manifests/dagu.xml .repo/local_manifests/
 repo sync -c -j8        # 首次约 1–2 小时（约 200 GB）
+#    如需与 2027-01-01 构建完全一致的源码快照，可用仓库里的 manifest 快照（固定全部 1235 个项目的 SHA）：
+#      repo init -u https://github.com/PixelOS-AOSP/android_manifest.git -b seventeen-qpr2 -m local_manifests/manifest-snapshot-20270101.xml
+#    （或同步后对照 local_manifests/manifest-snapshot-20270101.xml 检查关键项目版本）
 
 # 2. 应用补丁（上游仓库的改动；见 patches/README.md）
 #    脚本会自动跳过已应用的补丁，可重复运行：
