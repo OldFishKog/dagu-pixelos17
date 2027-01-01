@@ -193,21 +193,17 @@ mkdir -p .repo/local_manifests
 cp /path/to/dagu-pixelos17/local_manifests/dagu.xml .repo/local_manifests/
 repo sync -c -j8        # 首次约 1–2 小时（约 200 GB）
 
-# 2. 应用补丁（在源码根目录执行；见 patches/README.md 每节说明）
-#    只改上游仓库的补丁：10/11 → packages/modules/Connectivity；12 → frameworks/av；
-#    30/35 → frameworks/base；31/32/34/36 → packages/apps/Settings；
-#    37 → 新建 packages/apps/PenSoc（或直接 git clone OldFishKog/PenSoc 到 packages/apps/PenSoc）；
-#    38 → hardware/xiaomi（可选：移除 RemoteButtons/红外 app）
-#    注意：20/21/22 与 32/33 中属于 device/xiaomi/dagu、device/xiaomi/sm8250-common 的改动
-#          已在 OldFishKog 的设备树仓库里，不要再应用（会冲突）。
-cd packages/modules/Connectivity && git apply /path/to/patches/10-*.diff /path/to/patches/11-*.diff && cd -
-cd frameworks/av && git apply /path/to/patches/12-*.diff && cd -
-cd frameworks/base && git apply /path/to/patches/30-*.diff /path/to/patches/31-*.diff /path/to/patches/35-*.diff && cd -
-cd packages/apps/Settings && git apply /path/to/patches/31-*.diff 2>/dev/null || true
-#   ↑ 31 是 frameworks/base + Settings 的合并补丁：只应用属于 Settings 的部分（git apply --include='src/*'）
-cd packages/apps/Settings && git apply --include='src/*' /path/to/patches/31-desktop-mode-dev-option.diff
-cd packages/apps/Settings && git apply /path/to/patches/32-*.diff /path/to/patches/34-*.diff /path/to/patches/36-*.diff && cd -
-git clone https://github.com/OldFishKog/PenSoc.git packages/apps/PenSoc
+# 2. 应用补丁（上游仓库的改动；见 patches/README.md）
+#    脚本会自动跳过已应用的补丁，可重复运行：
+./scripts/apply-patches.sh /mnt/pixelOS
+#    手工做法（按顺序）：
+#      packages/modules/Connectivity: 10、11
+#      frameworks/av: 12
+#      frameworks/base: 30、31(--include='core/*')、35
+#      packages/apps/Settings: 31(--include='src/*')、32(--include='res/*' --include='src/*')、34、36
+#      packages/apps/PenSoc: 37（或 git clone https://github.com/OldFishKog/PenSoc.git packages/apps/PenSoc）
+#      hardware/xiaomi: 38（可选，移除 RemoteButtons/红外 app）
+#    注意：20/21/22 与 32/33 中属于 device/xiaomi/dagu、sm8250-common 的改动已在 OldFishKog 设备树仓库里，勿重复应用。
 
 # 3. 手写笔 Proprietary blobs（vendor/xiaomi，约 906 MB，**不在 GitHub 上**）
 #    二选一：
