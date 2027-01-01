@@ -1,0 +1,68 @@
+diff --git a/res/values-zh-rCN/strings.xml b/res/values-zh-rCN/strings.xml
+index 92eedbdde07..9c35b754b6c 100644
+--- a/res/values-zh-rCN/strings.xml
++++ b/res/values-zh-rCN/strings.xml
+@@ -6814,4 +6814,6 @@
+     <string name="zram_category_title">"ZRAM 交换空间"</string>
+     <string name="zram_size_title">"ZRAM 交换空间大小"</string>
+     <string name="zram_size_summary">"使用内存压缩作为交换区（立即生效）；关闭 = 不使用交换"</string>
++    <string name="pensoc_settings_title">"手写笔"</string>
++    <string name="pensoc_settings_summary">"查看手写笔电量与充电状态"</string>
+ </resources>
+diff --git a/res/values/strings.xml b/res/values/strings.xml
+index ccf6439f512..ffc120f5627 100644
+--- a/res/values/strings.xml
++++ b/res/values/strings.xml
+@@ -16927,4 +16927,6 @@
+     <string name="zram_category_title">ZRAM swap</string>
+     <string name="zram_size_title">ZRAM swap size</string>
+     <string name="zram_size_summary">Compressed swap in RAM, applied immediately. Off = no swap.</string>
++    <string name="pensoc_settings_title">Stylus</string>
++    <string name="pensoc_settings_summary">Battery level and charging state</string>
+ </resources>
+diff --git a/res/xml/connected_devices.xml b/res/xml/connected_devices.xml
+index 2f27721a6e1..142e581e975 100644
+--- a/res/xml/connected_devices.xml
++++ b/res/xml/connected_devices.xml
+@@ -20,6 +20,18 @@
+     android:key="connected_devices_screen"
+     android:title="@string/connected_devices_dashboard_title">
+ 
++    <Preference
++        android:key="pensoc_settings"
++        android:order="-9"
++        android:icon="@drawable/ic_stylus"
++        android:summary="@string/pensoc_settings_summary"
++        android:title="@string/pensoc_settings_title">
++        <intent
++            android:action="android.intent.action.VIEW"
++            android:targetClass="com.android.pensoc.PenSocActivity"
++            android:targetPackage="com.android.pensoc" />
++    </Preference>
++
+     <com.android.settingslib.widget.UntitledPreferenceCategory>
+       <com.android.settings.slices.SlicePreference
+           android:key="bt_nearby_slice"
+diff --git a/res/xml/connected_devices_desktop.xml b/res/xml/connected_devices_desktop.xml
+index c345ce4b690..0f3ef8c2598 100644
+--- a/res/xml/connected_devices_desktop.xml
++++ b/res/xml/connected_devices_desktop.xml
+@@ -20,6 +20,18 @@
+     android:key="connected_devices_desktop_screen"
+     android:title="@string/connected_devices_dashboard_title">
+ 
++    <Preference
++        android:key="pensoc_settings"
++        android:order="-9"
++        android:icon="@drawable/ic_stylus"
++        android:summary="@string/pensoc_settings_summary"
++        android:title="@string/pensoc_settings_title">
++        <intent
++            android:action="android.intent.action.VIEW"
++            android:targetClass="com.android.pensoc.PenSocActivity"
++            android:targetPackage="com.android.pensoc" />
++    </Preference>
++
+     <PreferenceCategory
+         android:key="dashboard_tile_placeholder"
+         android:order="-8" />

@@ -1,0 +1,337 @@
+diff --git a/packages/SystemUI/res/drawable/ic_pen_battery.xml b/packages/SystemUI/res/drawable/ic_pen_battery.xml
+new file mode 100644
+index 000000000..d82152f82
+--- /dev/null
++++ b/packages/SystemUI/res/drawable/ic_pen_battery.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FFFFFFFF"
++        android:pathData="M3,17.25V21h3.75L17.81,9.94l-3.75,-3.75L3,17.25zM20.71,7.04c0.39,-0.39 0.39,-1.02 0,-1.41l-2.34,-2.34c-0.39,-0.39 -1.02,-0.39 -1.41,0l-1.83,1.83 3.75,3.75 1.83,-1.83z" />
++</vector>
+diff --git a/packages/SystemUI/res/drawable/ic_pen_battery_charge.xml b/packages/SystemUI/res/drawable/ic_pen_battery_charge.xml
+new file mode 100644
+index 000000000..da21698ec
+--- /dev/null
++++ b/packages/SystemUI/res/drawable/ic_pen_battery_charge.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FFFFFFFF"
++        android:pathData="M7,2v11h3v9l7,-12h-4l4,-8z" />
++</vector>
+diff --git a/packages/SystemUI/res/layout/status_bar.xml b/packages/SystemUI/res/layout/status_bar.xml
+index 7fbcdb14b..42b5c2390 100644
+--- a/packages/SystemUI/res/layout/status_bar.xml
++++ b/packages/SystemUI/res/layout/status_bar.xml
+@@ -157,6 +157,42 @@
+                     android:layout_marginEnd="@dimen/status_bar_user_chip_end_margin"
+                     layout="@layout/status_bar_user_chip_container" />
+ 
++                <LinearLayout
++                    android:id="@+id/pen_battery"
++                    android:layout_width="wrap_content"
++                    android:layout_height="match_parent"
++                    android:gravity="center_vertical"
++                    android:orientation="horizontal"
++                    android:paddingStart="4dp"
++                    android:paddingEnd="2dp"
++                    android:visibility="gone">
++
++                    <ImageView
++                        android:id="@+id/pen_battery_icon"
++                        android:layout_width="14dp"
++                        android:layout_height="14dp"
++                        android:importantForAccessibility="no"
++                        android:src="@drawable/ic_pen_battery" />
++
++                    <ImageView
++                        android:id="@+id/pen_battery_charge"
++                        android:layout_width="10dp"
++                        android:layout_height="10dp"
++                        android:importantForAccessibility="no"
++                        android:src="@drawable/ic_pen_battery_charge"
++                        android:visibility="gone" />
++
++                    <TextView
++                        android:id="@+id/pen_battery_text"
++                        android:layout_width="wrap_content"
++                        android:layout_height="wrap_content"
++                        android:layout_marginStart="2dp"
++                        android:fontFamily="sans-serif-medium"
++                        android:includeFontPadding="false"
++                        android:singleLine="true"
++                        android:textSize="10sp" />
++                </LinearLayout>
++
+                 <include layout="@layout/system_icons"
+                      android:layout_gravity="center_vertical"
+                      android:layout_width="wrap_content"
+diff --git a/packages/SystemUI/res/values-zh-rCN/strings.xml b/packages/SystemUI/res/values-zh-rCN/strings.xml
+index 5e9056947..ba46ac5f2 100644
+--- a/packages/SystemUI/res/values-zh-rCN/strings.xml
++++ b/packages/SystemUI/res/values-zh-rCN/strings.xml
+@@ -2043,4 +2043,6 @@
+     <string name="personal_context_feedback_message" msgid="722362607133060455">"您是否要就此建议与“<xliff:g id="APP_NAME">%1$s</xliff:g>”分享反馈？"</string>
+     <string name="personal_context_feedback_send" msgid="1221592971952195234">"发送反馈"</string>
+     <string name="personal_context_feedback_dont_send" msgid="5525747135560216451">"不发送"</string>
++    <!-- Stylus battery status bar indicator -->
++    <string name="pen_battery_cd">"手写笔电量 %1$d%%"</string>
+ </resources>
+diff --git a/packages/SystemUI/res/values/strings.xml b/packages/SystemUI/res/values/strings.xml
+index f8eb8b199..79fbd0b9e 100644
+--- a/packages/SystemUI/res/values/strings.xml
++++ b/packages/SystemUI/res/values/strings.xml
+@@ -5468,4 +5468,7 @@
+     <string name="personal_context_feedback_dont_send">Don\'t send</string>
+     <!-- END PERSONAL CONTEXT FEEDBACK CONFIRMATION DIALOG -->
+ 
++    <!-- Stylus battery status bar indicator -->
++    <string name="pen_battery_cd">Stylus battery %1$d%%</string>
++
+ </resources>
+diff --git a/packages/SystemUI/src/com/android/systemui/pensoc/PenBatteryStatusBarController.java b/packages/SystemUI/src/com/android/systemui/pensoc/PenBatteryStatusBarController.java
+new file mode 100644
+index 000000000..6ad21d8ea
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/pensoc/PenBatteryStatusBarController.java
+@@ -0,0 +1,196 @@
++/*
++ * Stylus battery indicator for the status bar.
++ *
++ * Shows a small pen icon + battery percentage in the end side of the status bar.
++ * Visibility:
++ *   - always while a valid stylus battery level is known, if the user enabled
++ *     "Always show battery" in the Stylus settings page (default);
++ *   - otherwise only while the stylus is attached to the tablet's side charging
++ *     contacts (persist.sys.pen_present / pen_charging published by pen-soc).
++ * Data comes from the persist.sys.pen_* properties and from state broadcasts
++ * sent by the PenSoc app.
++ */
++package com.android.systemui.pensoc;
++
++import android.content.BroadcastReceiver;
++import android.content.ContentResolver;
++import android.content.Context;
++import android.content.Intent;
++import android.content.IntentFilter;
++import android.database.ContentObserver;
++import android.graphics.Rect;
++import android.os.Handler;
++import android.os.Looper;
++import android.os.SystemProperties;
++import android.provider.Settings;
++import android.util.Log;
++import android.view.View;
++import android.view.ViewGroup;
++import android.widget.ImageView;
++import android.widget.TextView;
++
++import com.android.systemui.plugins.DarkIconDispatcher;
++import com.android.systemui.res.R;
++
++import java.util.ArrayList;
++
++public final class PenBatteryStatusBarController implements DarkIconDispatcher.DarkReceiver {
++    private static final String TAG = "PenBatteryStatusBar";
++    public static final String ACTION_PEN_STATE_CHANGED =
++            "com.android.pensoc.action.PEN_STATE_CHANGED";
++    private static final String EXTRA_SOC = "soc";
++    private static final String EXTRA_PRESENT = "present";
++    private static final String EXTRA_CHARGING = "charging";
++
++    private static final String KEY_ALWAYS_SHOW = "pen_always_show_battery";
++    private static final String PROP_SOC = "persist.sys.pen_soc";
++    private static final String PROP_PRESENT = "persist.sys.pen_present";
++    private static final String PROP_CHARGING = "persist.sys.pen_charging";
++
++    private final Context mContext;
++    private final DarkIconDispatcher mDispatcher;
++    private final View mContainer;
++    private final ImageView mIcon;
++    private final ImageView mCharge;
++    private final TextView mText;
++    private final Handler mHandler = new Handler(Looper.getMainLooper());
++
++    private int mTint = 0xFFFFFFFF;
++    private int mSoc = -1;
++    private boolean mPresent;
++    private boolean mCharging;
++    private boolean mAlwaysShow = true;
++
++    private final BroadcastReceiver mReceiver = new BroadcastReceiver() {
++        @Override
++        public void onReceive(Context context, Intent intent) {
++            apply(intent.getIntExtra(EXTRA_SOC, -1),
++                    intent.getBooleanExtra(EXTRA_PRESENT, false),
++                    intent.getBooleanExtra(EXTRA_CHARGING, false),
++                    mAlwaysShow);
++        }
++    };
++
++    private final ContentObserver mSettingsObserver = new ContentObserver(mHandler) {
++        @Override
++        public void onChange(boolean selfChange) {
++            mAlwaysShow = readAlwaysShow();
++            apply(mSoc, mPresent, mCharging, mAlwaysShow);
++        }
++    };
++
++    private PenBatteryStatusBarController(ViewGroup root, DarkIconDispatcher dispatcher) {
++        mContext = root.getContext();
++        mDispatcher = dispatcher;
++        mContainer = root.findViewById(R.id.pen_battery);
++        mIcon = root.findViewById(R.id.pen_battery_icon);
++        mCharge = root.findViewById(R.id.pen_battery_charge);
++        mText = root.findViewById(R.id.pen_battery_text);
++
++        mAlwaysShow = readAlwaysShow();
++
++        mContext.registerReceiver(mReceiver, new IntentFilter(ACTION_PEN_STATE_CHANGED),
++                Context.RECEIVER_EXPORTED);
++        ContentResolver cr = mContext.getContentResolver();
++        cr.registerContentObserver(Settings.System.getUriFor(KEY_ALWAYS_SHOW), false,
++                mSettingsObserver);
++        mDispatcher.addDarkReceiver(this);
++
++        apply(readInt(PROP_SOC, -1),
++                SystemProperties.getBoolean(PROP_PRESENT, false),
++                SystemProperties.getBoolean(PROP_CHARGING, false),
++                mAlwaysShow);
++    }
++
++    /** Attaches a controller to the status bar view (idempotent). */
++    public static void attach(ViewGroup root, DarkIconDispatcher dispatcher) {
++        if (root == null || root.findViewById(R.id.pen_battery) == null) return;
++        Object old = root.getTag(R.id.pen_battery);
++        if (old instanceof PenBatteryStatusBarController) {
++            ((PenBatteryStatusBarController) old).detach();
++        }
++        root.setTag(R.id.pen_battery, new PenBatteryStatusBarController(root, dispatcher));
++    }
++
++    /** Detaches the controller from the status bar view. */
++    public static void detach(View root) {
++        if (root == null) return;
++        Object old = root.getTag(R.id.pen_battery);
++        if (old instanceof PenBatteryStatusBarController) {
++            ((PenBatteryStatusBarController) old).detach();
++            root.setTag(R.id.pen_battery, null);
++        }
++    }
++
++    private void detach() {
++        try {
++            mContext.unregisterReceiver(mReceiver);
++        } catch (Throwable t) {
++            Log.w(TAG, "unregisterReceiver failed", t);
++        }
++        try {
++            mContext.getContentResolver().unregisterContentObserver(mSettingsObserver);
++        } catch (Throwable t) {
++            Log.w(TAG, "unregisterContentObserver failed", t);
++        }
++        try {
++            mDispatcher.removeDarkReceiver(this);
++        } catch (Throwable t) {
++            Log.w(TAG, "removeDarkReceiver failed", t);
++        }
++        mHandler.removeCallbacksAndMessages(null);
++    }
++
++    private boolean readAlwaysShow() {
++        try {
++            return Settings.System.getInt(mContext.getContentResolver(), KEY_ALWAYS_SHOW, 1) != 0;
++        } catch (Throwable t) {
++            return true;
++        }
++    }
++
++    private static int readInt(String key, int def) {
++        try {
++            return Integer.parseInt(SystemProperties.get(key, Integer.toString(def)).trim());
++        } catch (Throwable t) {
++            return def;
++        }
++    }
++
++    @Override
++    public void onDarkChanged(ArrayList<Rect> areas, float darkIntensity, int tint) {
++        mTint = tint;
++        applyTint();
++    }
++
++    private void applyTint() {
++        if (mText == null) return;
++        mText.setTextColor(mTint);
++        if (mIcon != null) mIcon.setColorFilter(mTint);
++        if (mCharge != null) mCharge.setColorFilter(mTint);
++    }
++
++    private void apply(int soc, boolean present, boolean charging, boolean alwaysShow) {
++        mSoc = soc;
++        mPresent = present;
++        mCharging = charging;
++        mAlwaysShow = alwaysShow;
++        if (mContainer == null) return;
++
++        boolean valid = soc >= 0 && soc <= 100;
++        // "Always show" -> always visible when a level is known.
++        // Off -> only while the stylus sits on the tablet's side charging contacts.
++        boolean onCharger = present || charging;
++        boolean visible = valid && (alwaysShow || onCharger);
++        if (!visible) {
++            mContainer.setVisibility(View.GONE);
++            return;
++        }
++        boolean active = present || charging;
++        mContainer.setVisibility(View.VISIBLE);
++        mText.setText(soc + "%");
++        mCharge.setVisibility(active ? View.VISIBLE : View.GONE);
++        mContainer.setContentDescription(mContext.getString(R.string.pen_battery_cd, soc));
++        applyTint();
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/composable/StatusBarRoot.kt b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/composable/StatusBarRoot.kt
+index 73919f656..935e745ca 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/composable/StatusBarRoot.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/pipeline/shared/ui/composable/StatusBarRoot.kt
+@@ -154,6 +154,7 @@ import com.android.systemui.statusbar.pipeline.shared.ui.viewmodel.HomeStatusBar
+ import com.android.systemui.statusbar.pipeline.shared.ui.viewmodel.HomeStatusBarViewModel.HomeStatusBarViewModelFactory
+ import com.android.systemui.statusbar.pipeline.shared.ui.viewmodel.LargeScreenStatusBarViewModel
+ import com.android.systemui.statusbar.policy.Clock
++import com.android.systemui.pensoc.PenBatteryStatusBarController
+ import com.android.systemui.statusbar.systemstatusicons.SystemStatusIconsInCompose
+ import com.android.systemui.statusbar.systemstatusicons.domain.interactor.SystemStatusIconBlocklistInteractor
+ import com.android.systemui.statusbar.systemstatusicons.ui.compose.SystemStatusIcons
+@@ -508,6 +509,8 @@ fun StatusBarRoot(
+                     eventAnimationInteractor::animateStatusBarContentForChipEnter,
+                     eventAnimationInteractor::animateStatusBarContentForChipExit,
+                 )
++                // Stylus battery indicator (always-visible pen icon + percentage).
++                PenBatteryStatusBarController.attach(phoneStatusBarView, darkIconDispatcher)
+                 onViewCreated(phoneStatusBarView)
+                 phoneStatusBarView
+             },
+@@ -547,7 +550,10 @@ fun StatusBarRoot(
+                         }
+                     }
+                     .drawWithHeadlineScrim(headlineViewModel),
+-            onRelease = { touchableExclusionRegionDisposableHandle?.dispose() },
++            onRelease = { view ->
++                touchableExclusionRegionDisposableHandle?.dispose()
++                PenBatteryStatusBarController.detach(view)
++            },
+         )
+ 
+         // TODO: b/514310130 - Integrate agenticon as part of a nested STL with headline.

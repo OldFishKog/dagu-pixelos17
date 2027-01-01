@@ -96,3 +96,34 @@
 - `src/com/android/settings/spa/app/appinfo/AppDisableButton.kt`：去掉 `if (!app.isSystemApp) return null`，
   用户安装的 app 在「应用信息」页也显示「停用」/「启用」按钮（= `pm disable-user` 同款，数据保留）。
 - `canBeDisabled()` 的系统保护判定（platform 签名 / essential / launcher / DO-PO 等）保持不变。
+
+### 35-frameworks-base-stylus-battery.diff（2027-01-01）
+`frameworks/base`（基于 `1fba36d22`，即 `31-desktop-mode-dev-option.diff` 之后）
+- `packages/SystemUI/res/layout/status_bar.xml`：在系统图标区加 `pen_battery`（笔图标 + 电量% + 充电闪电）。
+- `packages/SystemUI/src/com/android/systemui/pensoc/PenBatteryStatusBarController.java`（新增）：
+  读 `persist.sys.pen_soc/present/charging` + 收 `com.android.pensoc.action.PEN_STATE_CHANGED` 广播；
+  `alwaysShow = Settings.System pen_always_show_battery`（默认 1）——开=常显，关=**仅笔吸附侧面充电触点/充电时**显示；
+  跟随深/浅色（DarkIconDispatcher）。挂载点：`statusbar/pipeline/shared/ui/composable/StatusBarRoot.kt`。
+- `res/drawable/ic_pen_battery.xml`、`ic_pen_battery_charge.xml`、`values*/strings.xml`（`pen_battery_cd`）。
+
+### 36-settings-stylus-entry.diff（2027-01-01）
+`packages/apps/Settings`（基于 `a7dc868fb21`，即 `34-settings-disable-user-apps.diff` 之后）
+- `res/xml/connected_devices.xml`、`connected_devices_desktop.xml`：顶部加「手写笔」入口（`order=-9`，
+  图标 `@drawable/ic_stylus`，intent 指向 `com.android.pensoc/.PenSocActivity`）。
+- `res/values*/strings.xml`：`pensoc_settings_title/summary`（手写笔 / 查看手写笔电量与充电状态）。
+
+### 37-pensoc-app.diff（2027-01-01）
+`packages/apps/PenSoc`（**新增应用**，38 个文件，全程序化 UI + 资源）
+- MD3 Expressive 设置页（动态 Material You 色、Hero 卡、M3 自绘开关、5/10/15/20% 阈值 MD3 对话框）、
+  `PenSocActivity` / `PenSocWidgetProvider`（2×1 与紧凑布局）/ `PenSocTileService`（QS 磁贴）/
+  `PenSocNotification`（低电量 ≤ 阈值、吸附/充电，带进度条）。
+- 常驻服务线程：3s 轮询 `persist.sys.pen_*`；`Settings.System pen_always_show_battery`、`pen_low_battery_threshold`。
+- Manifest：platform 签名、system_ext/priv-app、`android:persistent="true"`、`WRITE_SETTINGS`、
+  `POST_NOTIFICATIONS`、`RECEIVE_BOOT_COMPLETED`；`default-permissions/pensoc.xml` 在设备树。
+- 依赖设备树 `pen-soc` daemon（`device/xiaomi/dagu` 已推送）与内核手写笔修复（见下）。
+
+### 内核 / 设备树（已推送，不在 patches/）
+- `android_kernel_xiaomi_sm8250` `dagu-24.0`：`3f3ff0b04`（16ms hover 闪断去抖）+ `05c2de73d`（回退新固件）——
+  **原厂触控固件 + hover 去抖**，解决快写短笔画被切成碎段/小点（用户实测「基本完美」）。
+- `android_device_xiaomi_dagu` `lineage-24.0`：`9c1174a`/`118db77`/`77e32fc`（pen-soc daemon + sepolicy +
+  default-permissions + 吸附/充电状态）以及之前的 zram 提交。

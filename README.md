@@ -27,7 +27,7 @@
 | [android_kernel_xiaomi_sm8250](https://github.com/OldFishKog/android_kernel_xiaomi_sm8250) | `dagu-24.0` | 内核 4.19.325（dagu 适配、键盘 CapsLock LED、音频等） |
 | [dagu-pixelos17](https://github.com/OldFishKog/dagu-pixelos17)（本仓库） | `main` | 文档、local manifest、修复补丁、构建/刷机脚本 |
 
-> `frameworks/base` 保持 PixelOS 上游，键盘盖/平板模式补丁作为 [patches/30](patches/30-frameworks-base-keyboard-cover.diff) 提供。
+> `frameworks/base` 保持 PixelOS 上游，键盘盖/平板模式/手写笔状态栏补丁作为 [patches/30](patches/30-frameworks-base-keyboard-cover.diff)、[patches/35](patches/35-frameworks-base-stylus-battery.diff) 提供；手写笔设置入口与 PenSoc 应用见 patches/36、37。
 > 不包含任何 MIUI 专有二进制（vendor blob 请自行从 MIUI ROM 提取）。
 
 ## 功能状态
@@ -43,7 +43,8 @@
 | 音频 | 未测 | 启动后无 crash；未逐项测 |
 | 蓝牙 | 未测 | — |
 | 电话 / SIM | ⚠️ 可能不可用 | QPR2 不再支持很旧的 vendor radio HAL（`IRadio <1.4 is no longer supported`） |
-| 键盘盖 / 手写笔 | 未测 | 内核/框架沿用 LineageOS 24 移植时的适配 |
+| 键盘盖 | 未测 | 沿用 LineageOS 24 移植时的适配 |
+| **手写笔** | ✅ 2027-01-01 | **断触修复**（内核 `3f3ff0b04`：原厂触控固件 + 16ms hover 闪烁去抖，快写/连笔不再断）；**电量显示**：设置→已连接的设备→手写笔（MD3 Expressive 页面：电量/充电状态、**始终显示电量**开关、**低电量阈值 5/10/15/20%**）、状态栏图标、低电量/充电通知、桌面小部件、QS 磁贴；`pen-soc` daemon 读 IDT sysfs + 侧面充电触点 hall 传感器 |
 | 桌面模式（自由窗口） | ✅ 开发者选项可开关（默认关闭） | Android 17 桌面窗口化本移植改为**默认全屏**，开关见下 |
 | ZRAM 交换空间 | ✅ 开发者选项可选 关闭/1/2/3/4 GB | 2026-12-30 构建；**立即生效**（切换需数秒~1 分钟）、重启保持；见下文 |
 | 应用「停用」 | ✅ 用户安装 app 也可停用/启用 | 2026-12-30 构建新增：应用信息页给用户 app 也加「停用」按钮（上游仅系统应用有）；见下文 |

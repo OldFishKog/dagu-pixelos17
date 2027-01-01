@@ -108,3 +108,23 @@
 ## 5. 复现
 
 见 [README.md](README.md) 与 [FLASH.md](FLASH.md)；补丁在 `patches/`，构建/刷机脚本在 `scripts/`。
+
+
+---
+
+## 6. 手写笔（2027-01-01 更新）
+
+### 6.1 断触修复（内核）
+- 根因：快写/轻写时触控 IC 频繁把一帧标成 hover（压力清零）→ 驱动报 UP，4ms 后恢复 DOWN → 一笔被切成碎段/小点；慢写/压重时稳定。
+- 修复：回退到**原厂触控固件**（boot 时驱动自动刷回：`himax_auto_update_check: Need update` → `TP upgrade OK`）+ 驱动加 **16ms hover 闪烁去抖**
+  （`himax_common.c` `himax_stylus_report`：hover ≤4 帧不算抬起、沿用上一帧压力；>16ms 才抬笔）。
+- 实测：同内容碎片 54 段 → 28 笔，27 次 `grace hold` 桥接；快写三行「一」+ 慢写行 +「好」全部完整（用户：「基本完美」）。
+- 提交：`android_kernel_xiaomi_sm8250` `3f3ff0b04`（在 `05c2de73d` 回退 `4b040464f` 之后）。
+
+### 6.2 手写笔电量显示
+- `pen-soc` daemon（`device/xiaomi/dagu`）：5s 读 IDT sysfs `reverse_pen_soc`（0/255=未知→沿用上次有效值）+
+  `reverse_chg_hall3/4`（低有效=吸附）+ `reverse_chg_mode` → `persist.sys.pen_soc/present/charging`。
+- `PenSoc` app（`packages/apps/PenSoc`，新）：MD3E 设置页、开关「始终显示电量」（关=仅吸附/充电时显示）、
+  阈值菜单 5/10/15/20%（默认 15）、低电量/充电通知、2×1 小部件、QS 磁贴；`Settings.System` 存设置。
+- SystemUI（patches/35）：状态栏笔图标 + 电量%；Settings（patches/36）：设置→已连接的设备→手写笔入口。
+- 已知限制：Gboard「系统手写笔手写」停笔 1s 自动清屏提交 + 桌面搜索框会抢事件（Gboard/桌面行为，非输入层问题）；普通 app 手写正常。

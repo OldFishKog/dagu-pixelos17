@@ -1,0 +1,1844 @@
+diff --git a/packages/apps/PenSoc/Android.bp b/packages/apps/PenSoc/Android.bp
+new file mode 100644
+index 0000000..f9c8ab7
+--- /dev/null
++++ b/packages/apps/PenSoc/Android.bp
+@@ -0,0 +1,16 @@
++android_app {
++    name: "PenSoc",
++    srcs: ["src/**/*.java"],
++    resource_dirs: ["res"],
++    manifest: "AndroidManifest.xml",
++    platform_apis: true,
++    certificate: "platform",
++    privileged: true,
++    system_ext_specific: true,
++    optimize: {
++        enabled: false,
++    },
++    dex_preopt: {
++        enabled: false,
++    },
++}
+diff --git a/packages/apps/PenSoc/AndroidManifest.xml b/packages/apps/PenSoc/AndroidManifest.xml
+new file mode 100644
+index 0000000..b0fae81
+--- /dev/null
++++ b/packages/apps/PenSoc/AndroidManifest.xml
+@@ -0,0 +1,66 @@
++<?xml version="1.0" encoding="utf-8"?>
++<manifest xmlns:android="http://schemas.android.com/apk/res/android"
++    package="com.android.pensoc"
++    android:versionCode="1"
++    android:versionName="1.0">
++
++    <uses-sdk android:minSdkVersion="34" android:targetSdkVersion="35" />
++
++    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
++    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
++    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
++
++    <protected-broadcast android:name="com.android.pensoc.action.PEN_STATE_CHANGED" />
++
++    <application
++        android:name=".PenSocApp"
++        android:allowBackup="false"
++        android:icon="@drawable/ic_pen_app"
++        android:label="@string/app_name"
++        android:persistent="true"
++        android:supportsRtl="true">
++
++        <activity
++            android:name=".PenSocActivity"
++            android:excludeFromRecents="true"
++            android:exported="true"
++            android:label="@string/app_name"
++            android:theme="@style/PenSocTheme">
++            <intent-filter>
++                <action android:name="android.intent.action.MAIN" />
++                <category android:name="android.intent.category.DEFAULT" />
++            </intent-filter>
++        </activity>
++
++        <receiver
++            android:name=".PenSocWidgetProvider"
++            android:exported="true"
++            android:label="@string/app_name">
++            <intent-filter>
++                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
++            </intent-filter>
++            <meta-data
++                android:name="android.appwidget.provider"
++                android:resource="@xml/pen_widget_info" />
++        </receiver>
++
++        <receiver
++            android:name=".PenSocBootReceiver"
++            android:exported="true">
++            <intent-filter>
++                <action android:name="android.intent.action.BOOT_COMPLETED" />
++            </intent-filter>
++        </receiver>
++
++        <service
++            android:name=".PenSocTileService"
++            android:exported="true"
++            android:icon="@drawable/ic_pen"
++            android:label="@string/tile_label"
++            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
++            <intent-filter>
++                <action android:name="android.service.quicksettings.action.QS_TILE" />
++            </intent-filter>
++        </service>
++    </application>
++</manifest>
+diff --git a/packages/apps/PenSoc/res/drawable/ic_arrow_back.xml b/packages/apps/PenSoc/res/drawable/ic_arrow_back.xml
+new file mode 100644
+index 0000000..22c5a36
+--- /dev/null
++++ b/packages/apps/PenSoc/res/drawable/ic_arrow_back.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FFFFFFFF"
++        android:pathData="M20,11H7.83l5.59,-5.59L12,4l-8,8 8,8 1.41,-1.41L7.83,13H20v-2z" />
++</vector>
+diff --git a/packages/apps/PenSoc/res/drawable/ic_chevron.xml b/packages/apps/PenSoc/res/drawable/ic_chevron.xml
+new file mode 100644
+index 0000000..3726ef2
+--- /dev/null
++++ b/packages/apps/PenSoc/res/drawable/ic_chevron.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FFFFFFFF"
++        android:pathData="M9.29,6.71a1,1 0 0,0 0,1.41L13.17,12l-3.88,3.88a1,1 0 1,0 1.41,1.41l4.59,-4.59a1,1 0 0,0 0,-1.41L10.7,6.71a1,1 0 0,0 -1.41,0z" />
++</vector>
+diff --git a/packages/apps/PenSoc/res/drawable/ic_pen.xml b/packages/apps/PenSoc/res/drawable/ic_pen.xml
+new file mode 100644
+index 0000000..d82152f
+--- /dev/null
++++ b/packages/apps/PenSoc/res/drawable/ic_pen.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FFFFFFFF"
++        android:pathData="M3,17.25V21h3.75L17.81,9.94l-3.75,-3.75L3,17.25zM20.71,7.04c0.39,-0.39 0.39,-1.02 0,-1.41l-2.34,-2.34c-0.39,-0.39 -1.02,-0.39 -1.41,0l-1.83,1.83 3.75,3.75 1.83,-1.83z" />
++</vector>
+diff --git a/packages/apps/PenSoc/res/drawable/ic_pen_app.xml b/packages/apps/PenSoc/res/drawable/ic_pen_app.xml
+new file mode 100644
+index 0000000..2c3309b
+--- /dev/null
++++ b/packages/apps/PenSoc/res/drawable/ic_pen_app.xml
+@@ -0,0 +1,17 @@
++<?xml version="1.0" encoding="utf-8"?>
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="48dp"
++    android:height="48dp"
++    android:viewportWidth="48"
++    android:viewportHeight="48">
++    <path
++        android:fillColor="@android:color/system_accent1_600"
++        android:pathData="M24,2a22,22 0 1,0 0.001,0z" />
++    <group
++        android:translateX="12"
++        android:translateY="12">
++        <path
++            android:fillColor="@android:color/system_accent1_0"
++            android:pathData="M3,17.25V21h3.75L17.81,9.94l-3.75,-3.75L3,17.25zM20.71,7.04c0.39,-0.39 0.39,-1.02 0,-1.41l-2.34,-2.34c-0.39,-0.39 -1.02,-0.39 -1.41,0l-1.83,1.83 3.75,3.75 1.83,-1.83z" />
++    </group>
++</vector>
+diff --git a/packages/apps/PenSoc/res/drawable/ic_pen_charge.xml b/packages/apps/PenSoc/res/drawable/ic_pen_charge.xml
+new file mode 100644
+index 0000000..da21698
+--- /dev/null
++++ b/packages/apps/PenSoc/res/drawable/ic_pen_charge.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:fillColor="#FFFFFFFF"
++        android:pathData="M7,2v11h3v9l7,-12h-4l4,-8z" />
++</vector>
+diff --git a/packages/apps/PenSoc/res/drawable/pen_card_ripple.xml b/packages/apps/PenSoc/res/drawable/pen_card_ripple.xml
+new file mode 100644
+index 0000000..01aea2a
+--- /dev/null
++++ b/packages/apps/PenSoc/res/drawable/pen_card_ripple.xml
+@@ -0,0 +1,16 @@
++<?xml version="1.0" encoding="utf-8"?>
++<ripple xmlns:android="http://schemas.android.com/apk/res/android"
++    android:color="@color/pen_card_press">
++    <item android:id="@android:id/mask">
++        <shape android:shape="rectangle">
++            <solid android:color="@android:color/white" />
++            <corners android:radius="28dp" />
++        </shape>
++    </item>
++    <item>
++        <shape android:shape="rectangle">
++            <solid android:color="@color/pen_card" />
++            <corners android:radius="28dp" />
++        </shape>
++    </item>
++</ripple>
+diff --git a/packages/apps/PenSoc/res/drawable/pen_dialog_bg.xml b/packages/apps/PenSoc/res/drawable/pen_dialog_bg.xml
+new file mode 100644
+index 0000000..de7ba17
+--- /dev/null
++++ b/packages/apps/PenSoc/res/drawable/pen_dialog_bg.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<shape xmlns:android="http://schemas.android.com/apk/res/android"
++    android:shape="rectangle">
++    <solid android:color="@color/pen_dialog_bg" />
++    <corners android:radius="28dp" />
++</shape>
+diff --git a/packages/apps/PenSoc/res/drawable/pen_hero_bg.xml b/packages/apps/PenSoc/res/drawable/pen_hero_bg.xml
+new file mode 100644
+index 0000000..562b3ab
+--- /dev/null
++++ b/packages/apps/PenSoc/res/drawable/pen_hero_bg.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<shape xmlns:android="http://schemas.android.com/apk/res/android"
++    android:shape="rectangle">
++    <solid android:color="@color/pen_hero_bg" />
++    <corners android:radius="32dp" />
++</shape>
+diff --git a/packages/apps/PenSoc/res/drawable/pen_hero_icon_bg.xml b/packages/apps/PenSoc/res/drawable/pen_hero_icon_bg.xml
+new file mode 100644
+index 0000000..58a0bda
+--- /dev/null
++++ b/packages/apps/PenSoc/res/drawable/pen_hero_icon_bg.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<shape xmlns:android="http://schemas.android.com/apk/res/android"
++    android:shape="oval">
++    <solid android:color="@color/pen_hero_icon_bg" />
++</shape>
+diff --git a/packages/apps/PenSoc/res/drawable/pen_icon_button.xml b/packages/apps/PenSoc/res/drawable/pen_icon_button.xml
+new file mode 100644
+index 0000000..38c8449
+--- /dev/null
++++ b/packages/apps/PenSoc/res/drawable/pen_icon_button.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<ripple xmlns:android="http://schemas.android.com/apk/res/android"
++    android:color="@color/pen_card_press">
++    <item>
++        <shape android:shape="oval">
++            <solid android:color="@color/pen_icon_btn_bg" />
++        </shape>
++    </item>
++</ripple>
+diff --git a/packages/apps/PenSoc/res/drawable/pen_option_bg.xml b/packages/apps/PenSoc/res/drawable/pen_option_bg.xml
+new file mode 100644
+index 0000000..e57b0ee
+--- /dev/null
++++ b/packages/apps/PenSoc/res/drawable/pen_option_bg.xml
+@@ -0,0 +1,15 @@
++<?xml version="1.0" encoding="utf-8"?>
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:state_selected="true">
++        <shape android:shape="rectangle">
++            <solid android:color="@color/pen_option_selected" />
++            <corners android:radius="20dp" />
++        </shape>
++    </item>
++    <item>
++        <shape android:shape="rectangle">
++            <solid android:color="@android:color/transparent" />
++            <corners android:radius="20dp" />
++        </shape>
++    </item>
++</selector>
+diff --git a/packages/apps/PenSoc/res/drawable/pen_pill.xml b/packages/apps/PenSoc/res/drawable/pen_pill.xml
+new file mode 100644
+index 0000000..7b8da66
+--- /dev/null
++++ b/packages/apps/PenSoc/res/drawable/pen_pill.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<shape xmlns:android="http://schemas.android.com/apk/res/android"
++    android:shape="rectangle">
++    <solid android:color="@color/pen_pill_bg" />
++    <corners android:radius="100dp" />
++</shape>
+diff --git a/packages/apps/PenSoc/res/drawable/pen_progress.xml b/packages/apps/PenSoc/res/drawable/pen_progress.xml
+new file mode 100644
+index 0000000..1aeca3f
+--- /dev/null
++++ b/packages/apps/PenSoc/res/drawable/pen_progress.xml
+@@ -0,0 +1,17 @@
++<?xml version="1.0" encoding="utf-8"?>
++<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:id="@android:id/background">
++        <shape android:shape="rectangle">
++            <corners android:radius="6dp" />
++            <solid android:color="@color/pen_progress_track" />
++        </shape>
++    </item>
++    <item android:id="@android:id/progress">
++        <clip>
++            <shape android:shape="rectangle">
++                <corners android:radius="6dp" />
++                <solid android:color="@color/pen_progress_fill" />
++            </shape>
++        </clip>
++    </item>
++</layer-list>
+diff --git a/packages/apps/PenSoc/res/drawable/pen_radio_off.xml b/packages/apps/PenSoc/res/drawable/pen_radio_off.xml
+new file mode 100644
+index 0000000..fc3094d
+--- /dev/null
++++ b/packages/apps/PenSoc/res/drawable/pen_radio_off.xml
+@@ -0,0 +1,12 @@
++<?xml version="1.0" encoding="utf-8"?>
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M12,4a8,8 0 1,0 0.001,0z"
++        android:strokeWidth="2"
++        android:strokeColor="@color/pen_radio_off"
++        android:fillColor="@android:color/transparent" />
++</vector>
+diff --git a/packages/apps/PenSoc/res/drawable/pen_radio_on.xml b/packages/apps/PenSoc/res/drawable/pen_radio_on.xml
+new file mode 100644
+index 0000000..04a005a
+--- /dev/null
++++ b/packages/apps/PenSoc/res/drawable/pen_radio_on.xml
+@@ -0,0 +1,15 @@
++<?xml version="1.0" encoding="utf-8"?>
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++    <path
++        android:pathData="M12,4a8,8 0 1,0 0.001,0z"
++        android:strokeWidth="2"
++        android:strokeColor="@color/pen_radio_on"
++        android:fillColor="@android:color/transparent" />
++    <path
++        android:fillColor="@color/pen_radio_on"
++        android:pathData="M12,8a4,4 0 1,0 0.001,0z" />
++</vector>
+diff --git a/packages/apps/PenSoc/res/drawable/widget_bg.xml b/packages/apps/PenSoc/res/drawable/widget_bg.xml
+new file mode 100644
+index 0000000..7b2f6a0
+--- /dev/null
++++ b/packages/apps/PenSoc/res/drawable/widget_bg.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<shape xmlns:android="http://schemas.android.com/apk/res/android"
++    android:shape="rectangle">
++    <solid android:color="@color/pen_widget_bg" />
++    <corners android:radius="24dp" />
++</shape>
+diff --git a/packages/apps/PenSoc/res/drawable/widget_icon_bg.xml b/packages/apps/PenSoc/res/drawable/widget_icon_bg.xml
+new file mode 100644
+index 0000000..a927fa7
+--- /dev/null
++++ b/packages/apps/PenSoc/res/drawable/widget_icon_bg.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<shape xmlns:android="http://schemas.android.com/apk/res/android"
++    android:shape="oval">
++    <solid android:color="@color/pen_widget_icon_bg" />
++</shape>
+diff --git a/packages/apps/PenSoc/res/drawable/widget_progress.xml b/packages/apps/PenSoc/res/drawable/widget_progress.xml
+new file mode 100644
+index 0000000..d0c1818
+--- /dev/null
++++ b/packages/apps/PenSoc/res/drawable/widget_progress.xml
+@@ -0,0 +1,17 @@
++<?xml version="1.0" encoding="utf-8"?>
++<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:id="@android:id/background">
++        <shape android:shape="rectangle">
++            <corners android:radius="3dp" />
++            <solid android:color="@color/pen_widget_progress_track" />
++        </shape>
++    </item>
++    <item android:id="@android:id/progress">
++        <clip>
++            <shape android:shape="rectangle">
++                <corners android:radius="3dp" />
++                <solid android:color="@color/pen_widget_progress_fill" />
++            </shape>
++        </clip>
++    </item>
++</layer-list>
+diff --git a/packages/apps/PenSoc/res/layout/widget_pen.xml b/packages/apps/PenSoc/res/layout/widget_pen.xml
+new file mode 100644
+index 0000000..10141ef
+--- /dev/null
++++ b/packages/apps/PenSoc/res/layout/widget_pen.xml
+@@ -0,0 +1,63 @@
++<?xml version="1.0" encoding="utf-8"?>
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:id="@+id/widget_root"
++    android:layout_width="match_parent"
++    android:layout_height="match_parent"
++    android:background="@drawable/widget_bg"
++    android:gravity="center_vertical"
++    android:orientation="horizontal"
++    android:padding="12dp">
++
++    <FrameLayout
++        android:layout_width="44dp"
++        android:layout_height="44dp"
++        android:background="@drawable/widget_icon_bg">
++
++        <ImageView
++            android:id="@+id/widget_icon"
++            android:layout_width="22dp"
++            android:layout_height="22dp"
++            android:layout_gravity="center"
++            android:importantForAccessibility="no"
++            android:src="@drawable/ic_pen"
++            android:tint="@color/pen_widget_text" />
++    </FrameLayout>
++
++    <LinearLayout
++        android:layout_width="0dp"
++        android:layout_height="wrap_content"
++        android:layout_marginStart="12dp"
++        android:layout_weight="1"
++        android:orientation="vertical">
++
++        <TextView
++            android:id="@+id/widget_soc"
++            android:layout_width="wrap_content"
++            android:layout_height="wrap_content"
++            android:includeFontPadding="false"
++            android:singleLine="true"
++            android:text="@string/widget_placeholder"
++            android:textColor="@color/pen_widget_text"
++            android:textSize="22sp"
++            android:textStyle="bold" />
++
++        <TextView
++            android:id="@+id/widget_status"
++            android:layout_width="wrap_content"
++            android:layout_height="wrap_content"
++            android:layout_marginTop="1dp"
++            android:includeFontPadding="false"
++            android:singleLine="true"
++            android:textColor="@color/pen_widget_text2"
++            android:textSize="12sp" />
++
++        <ProgressBar
++            android:id="@+id/widget_progress"
++            style="@android:style/Widget.ProgressBar.Horizontal"
++            android:layout_width="match_parent"
++            android:layout_height="4dp"
++            android:layout_marginTop="8dp"
++            android:max="100"
++            android:progressDrawable="@drawable/widget_progress" />
++    </LinearLayout>
++</LinearLayout>
+diff --git a/packages/apps/PenSoc/res/layout/widget_pen_small.xml b/packages/apps/PenSoc/res/layout/widget_pen_small.xml
+new file mode 100644
+index 0000000..016df8b
+--- /dev/null
++++ b/packages/apps/PenSoc/res/layout/widget_pen_small.xml
+@@ -0,0 +1,30 @@
++<?xml version="1.0" encoding="utf-8"?>
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:id="@+id/widget_root"
++    android:layout_width="match_parent"
++    android:layout_height="match_parent"
++    android:background="@drawable/widget_bg"
++    android:gravity="center"
++    android:orientation="vertical"
++    android:padding="6dp">
++
++    <ImageView
++        android:id="@+id/widget_icon"
++        android:layout_width="22dp"
++        android:layout_height="22dp"
++        android:importantForAccessibility="no"
++        android:src="@drawable/ic_pen"
++        android:tint="@color/pen_widget_text" />
++
++    <TextView
++        android:id="@+id/widget_soc"
++        android:layout_width="wrap_content"
++        android:layout_height="wrap_content"
++        android:layout_marginTop="2dp"
++        android:includeFontPadding="false"
++        android:singleLine="true"
++        android:text="@string/widget_placeholder"
++        android:textColor="@color/pen_widget_text"
++        android:textSize="14sp"
++        android:textStyle="bold" />
++</LinearLayout>
+diff --git a/packages/apps/PenSoc/res/layout/widget_preview.xml b/packages/apps/PenSoc/res/layout/widget_preview.xml
+new file mode 100644
+index 0000000..93e79b1
+--- /dev/null
++++ b/packages/apps/PenSoc/res/layout/widget_preview.xml
+@@ -0,0 +1,60 @@
++<?xml version="1.0" encoding="utf-8"?>
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="match_parent"
++    android:layout_height="match_parent"
++    android:background="@drawable/widget_bg"
++    android:gravity="center_vertical"
++    android:orientation="horizontal"
++    android:padding="12dp">
++
++    <FrameLayout
++        android:layout_width="44dp"
++        android:layout_height="44dp"
++        android:background="@drawable/widget_icon_bg">
++
++        <ImageView
++            android:layout_width="22dp"
++            android:layout_height="22dp"
++            android:layout_gravity="center"
++            android:importantForAccessibility="no"
++            android:src="@drawable/ic_pen"
++            android:tint="@color/pen_widget_text" />
++    </FrameLayout>
++
++    <LinearLayout
++        android:layout_width="0dp"
++        android:layout_height="wrap_content"
++        android:layout_marginStart="12dp"
++        android:layout_weight="1"
++        android:orientation="vertical">
++
++        <TextView
++            android:layout_width="wrap_content"
++            android:layout_height="wrap_content"
++            android:includeFontPadding="false"
++            android:singleLine="true"
++            android:text="@string/widget_preview_soc"
++            android:textColor="@color/pen_widget_text"
++            android:textSize="22sp"
++            android:textStyle="bold" />
++
++        <TextView
++            android:layout_width="wrap_content"
++            android:layout_height="wrap_content"
++            android:layout_marginTop="1dp"
++            android:includeFontPadding="false"
++            android:singleLine="true"
++            android:text="@string/widget_preview_status"
++            android:textColor="@color/pen_widget_text2"
++            android:textSize="12sp" />
++
++        <ProgressBar
++            style="@android:style/Widget.ProgressBar.Horizontal"
++            android:layout_width="match_parent"
++            android:layout_height="4dp"
++            android:layout_marginTop="8dp"
++            android:max="100"
++            android:progress="100"
++            android:progressDrawable="@drawable/widget_progress" />
++    </LinearLayout>
++</LinearLayout>
+diff --git a/packages/apps/PenSoc/res/values-night/colors.xml b/packages/apps/PenSoc/res/values-night/colors.xml
+new file mode 100644
+index 0000000..8af2d96
+--- /dev/null
++++ b/packages/apps/PenSoc/res/values-night/colors.xml
+@@ -0,0 +1,34 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <!-- Dark theme -->
++    <color name="pen_bg">@android:color/system_neutral1_900</color>
++    <color name="pen_on_surface">@android:color/system_neutral1_100</color>
++    <color name="pen_on_surface_variant">@android:color/system_neutral2_200</color>
++    <color name="pen_card">@android:color/system_neutral2_800</color>
++    <color name="pen_card_press">@android:color/system_neutral2_700</color>
++    <color name="pen_icon_btn_bg">@android:color/system_neutral2_800</color>
++    <color name="pen_hero_bg">@android:color/system_accent1_800</color>
++    <color name="pen_on_hero">@android:color/system_accent1_100</color>
++    <color name="pen_hero_icon_bg">@android:color/system_accent1_700</color>
++    <color name="pen_pill_bg">@android:color/system_accent1_200</color>
++    <color name="pen_on_pill">@android:color/system_accent1_900</color>
++    <color name="pen_progress_track">@android:color/system_accent1_700</color>
++    <color name="pen_progress_fill">@android:color/system_accent1_200</color>
++    <color name="pen_dialog_bg">@android:color/system_neutral2_800</color>
++    <color name="pen_option_selected">@android:color/system_accent2_800</color>
++    <color name="pen_on_option_selected">@android:color/system_accent2_100</color>
++    <color name="pen_radio_on">@android:color/system_accent1_200</color>
++    <color name="pen_radio_off">@android:color/system_neutral2_500</color>
++    <color name="pen_switch_track_on">@android:color/system_accent1_200</color>
++    <color name="pen_switch_track_off">@android:color/system_neutral2_700</color>
++    <color name="pen_switch_outline">@android:color/system_neutral2_500</color>
++    <color name="pen_switch_thumb_on">@android:color/system_accent1_900</color>
++    <color name="pen_switch_thumb_off">@android:color/system_neutral2_200</color>
++    <!-- Widget dark -->
++    <color name="pen_widget_bg">@android:color/system_accent1_800</color>
++    <color name="pen_widget_text">@android:color/system_accent1_100</color>
++    <color name="pen_widget_text2">@android:color/system_accent1_200</color>
++    <color name="pen_widget_icon_bg">@android:color/system_accent1_700</color>
++    <color name="pen_widget_progress_track">@android:color/system_accent1_700</color>
++    <color name="pen_widget_progress_fill">@android:color/system_accent1_200</color>
++</resources>
+diff --git a/packages/apps/PenSoc/res/values-zh-rCN/strings.xml b/packages/apps/PenSoc/res/values-zh-rCN/strings.xml
+new file mode 100644
+index 0000000..f59aa8e
+--- /dev/null
++++ b/packages/apps/PenSoc/res/values-zh-rCN/strings.xml
+@@ -0,0 +1,32 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="app_name">手写笔</string>
++    <string name="back">返回</string>
++    <string name="tile_label">手写笔</string>
++    <string name="widget_desc">手写笔电量</string>
++    <string name="widget_placeholder">--</string>
++    <string name="widget_preview_soc">100%</string>
++    <string name="widget_preview_status">未充电</string>
++    <string name="status_charging">充电中</string>
++    <string name="status_attached">已吸附</string>
++    <string name="status_idle">未充电</string>
++    <string name="status_unknown">未知</string>
++    <string name="hero_caption">手写笔电量</string>
++    <string name="section_prefs">偏好设置</string>
++    <string name="always_show_title">始终显示电量</string>
++    <string name="always_show_summary">开启后，无论拿起还是放下笔，状态栏都显示电量；关闭后，仅在手写笔吸附在平板侧面充电触点（充电位）时显示电量。</string>
++    <string name="threshold_title">低电量提醒</string>
++    <string name="threshold_summary">电量低于此值时发送通知</string>
++    <string name="threshold_dialog_title">低电量提醒</string>
++    <string name="threshold_dialog_summary">选择触发低电量通知的电量阈值</string>
++    <string name="threshold_note">低电量提醒阈值 %1$d%%</string>
++    <string name="page_hint">提示：可在桌面添加「手写笔」小部件，或在快捷设置里添加「手写笔」磁贴。</string>
++    <string name="notif_channel">手写笔电量</string>
++    <string name="notif_channel_desc">手写笔充电与低电量提醒</string>
++    <string name="notif_low_title">手写笔电量低</string>
++    <string name="notif_low_text">手写笔电量仅剩 %1$d%%，请尽快充电。</string>
++    <string name="notif_charging_title">手写笔充电中</string>
++    <string name="notif_present_title">手写笔已吸附</string>
++    <string name="notif_charging_text">手写笔电量：%1$d%%</string>
++    <string name="notif_charging_text_unknown">手写笔电量：--</string>
++</resources>
+diff --git a/packages/apps/PenSoc/res/values/colors.xml b/packages/apps/PenSoc/res/values/colors.xml
+new file mode 100644
+index 0000000..2350260
+--- /dev/null
++++ b/packages/apps/PenSoc/res/values/colors.xml
+@@ -0,0 +1,36 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <!-- MD3 Expressive palette built from dynamic Material You tokens (@android:color/system_*) -->
++    <!-- Light theme -->
++    <color name="pen_bg">@android:color/system_neutral1_50</color>
++    <color name="pen_on_surface">@android:color/system_neutral1_900</color>
++    <color name="pen_on_surface_variant">@android:color/system_neutral2_700</color>
++    <color name="pen_card">@android:color/system_neutral1_100</color>
++    <color name="pen_card_press">@android:color/system_neutral1_200</color>
++    <color name="pen_icon_btn_bg">@android:color/system_neutral1_100</color>
++    <color name="pen_hero_bg">@android:color/system_accent1_100</color>
++    <color name="pen_on_hero">@android:color/system_accent1_900</color>
++    <color name="pen_hero_icon_bg">@android:color/system_accent1_200</color>
++    <color name="pen_pill_bg">@android:color/system_accent1_600</color>
++    <color name="pen_on_pill">@android:color/system_accent1_0</color>
++    <color name="pen_progress_track">@android:color/system_accent1_200</color>
++    <color name="pen_progress_fill">@android:color/system_accent1_600</color>
++    <color name="pen_dialog_bg">@android:color/system_neutral1_100</color>
++    <color name="pen_option_selected">@android:color/system_accent2_100</color>
++    <color name="pen_on_option_selected">@android:color/system_accent2_900</color>
++    <color name="pen_radio_on">@android:color/system_accent1_600</color>
++    <color name="pen_radio_off">@android:color/system_neutral2_300</color>
++    <color name="pen_switch_track_on">@android:color/system_accent1_600</color>
++    <color name="pen_switch_track_off">@android:color/system_neutral2_200</color>
++    <color name="pen_switch_outline">@android:color/system_neutral2_300</color>
++    <color name="pen_switch_thumb_on">@android:color/system_accent1_0</color>
++    <color name="pen_switch_thumb_off">@android:color/system_neutral2_500</color>
++    <color name="pen_scrim">#66000000</color>
++    <!-- Widget (tonal card, adapts with night mode) -->
++    <color name="pen_widget_bg">@android:color/system_accent1_100</color>
++    <color name="pen_widget_text">@android:color/system_accent1_900</color>
++    <color name="pen_widget_text2">@android:color/system_accent1_700</color>
++    <color name="pen_widget_icon_bg">@android:color/system_accent1_200</color>
++    <color name="pen_widget_progress_track">@android:color/system_accent1_200</color>
++    <color name="pen_widget_progress_fill">@android:color/system_accent1_600</color>
++</resources>
+diff --git a/packages/apps/PenSoc/res/values/strings.xml b/packages/apps/PenSoc/res/values/strings.xml
+new file mode 100644
+index 0000000..fb78f13
+--- /dev/null
++++ b/packages/apps/PenSoc/res/values/strings.xml
+@@ -0,0 +1,32 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="app_name">Stylus</string>
++    <string name="back">Back</string>
++    <string name="tile_label">Stylus</string>
++    <string name="widget_desc">Stylus battery level</string>
++    <string name="widget_placeholder">--</string>
++    <string name="widget_preview_soc">100%</string>
++    <string name="widget_preview_status">Not charging</string>
++    <string name="status_charging">Charging</string>
++    <string name="status_attached">Attached</string>
++    <string name="status_idle">Not charging</string>
++    <string name="status_unknown">Unknown</string>
++    <string name="hero_caption">Stylus battery</string>
++    <string name="section_prefs">Preferences</string>
++    <string name="always_show_title">Always show battery</string>
++    <string name="always_show_summary">When on, the battery stays in the status bar whether the stylus is lifted or resting. When off, it only appears while the stylus is attached to the side charging contacts on the tablet.</string>
++    <string name="threshold_title">Low battery alert</string>
++    <string name="threshold_summary">Notify when the battery drops below this level</string>
++    <string name="threshold_dialog_title">Low battery alert</string>
++    <string name="threshold_dialog_summary">Choose the battery level that triggers a low-battery notification</string>
++    <string name="threshold_note">Low battery alert at %1$d%%</string>
++    <string name="page_hint">Tip: add the Stylus widget to your home screen, or add the Stylus tile to Quick Settings for quick access.</string>
++    <string name="notif_channel">Stylus battery</string>
++    <string name="notif_channel_desc">Stylus charging and low-battery alerts</string>
++    <string name="notif_low_title">Stylus battery low</string>
++    <string name="notif_low_text">Stylus battery is at %1$d%%. Charge it soon.</string>
++    <string name="notif_charging_title">Stylus charging</string>
++    <string name="notif_present_title">Stylus attached</string>
++    <string name="notif_charging_text">Stylus battery: %1$d%%</string>
++    <string name="notif_charging_text_unknown">Stylus battery: --</string>
++</resources>
+diff --git a/packages/apps/PenSoc/res/values/styles.xml b/packages/apps/PenSoc/res/values/styles.xml
+new file mode 100644
+index 0000000..4455161
+--- /dev/null
++++ b/packages/apps/PenSoc/res/values/styles.xml
+@@ -0,0 +1,19 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <style name="PenSocTheme" parent="@android:style/Theme.DeviceDefault.DayNight">
++        <item name="android:windowActionBar">false</item>
++        <item name="android:windowNoTitle">true</item>
++        <item name="android:windowBackground">@color/pen_bg</item>
++        <item name="android:statusBarColor">@android:color/transparent</item>
++        <item name="android:navigationBarColor">@android:color/transparent</item>
++        <item name="android:windowLightStatusBar">false</item>
++    </style>
++
++    <style name="PenSocDialogTheme" parent="@android:style/Theme.DeviceDefault.DayNight">
++        <item name="android:windowBackground">@android:color/transparent</item>
++        <item name="android:windowIsFloating">true</item>
++        <item name="android:windowNoTitle">true</item>
++        <item name="android:windowActionBar">false</item>
++        <item name="android:backgroundDimEnabled">true</item>
++    </style>
++</resources>
+diff --git a/packages/apps/PenSoc/res/xml/pen_widget_info.xml b/packages/apps/PenSoc/res/xml/pen_widget_info.xml
+new file mode 100644
+index 0000000..8689f33
+--- /dev/null
++++ b/packages/apps/PenSoc/res/xml/pen_widget_info.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
++    android:description="@string/widget_desc"
++    android:initialLayout="@layout/widget_pen"
++    android:minHeight="40dp"
++    android:minResizeHeight="40dp"
++    android:minResizeWidth="40dp"
++    android:minWidth="110dp"
++    android:previewLayout="@layout/widget_preview"
++    android:resizeMode="horizontal|vertical"
++    android:targetCellHeight="1"
++    android:targetCellWidth="2"
++    android:updatePeriodMillis="0"
++    android:widgetCategory="home_screen" />
+diff --git a/packages/apps/PenSoc/src/com/android/pensoc/M3Switch.java b/packages/apps/PenSoc/src/com/android/pensoc/M3Switch.java
+new file mode 100644
+index 0000000..662549a
+--- /dev/null
++++ b/packages/apps/PenSoc/src/com/android/pensoc/M3Switch.java
+@@ -0,0 +1,156 @@
++package com.android.pensoc;
++
++import android.animation.ValueAnimator;
++import android.content.Context;
++import android.graphics.Canvas;
++import android.graphics.Paint;
++import android.graphics.RectF;
++import android.util.AttributeSet;
++import android.util.TypedValue;
++import android.view.HapticFeedbackConstants;
++import android.view.View;
++import android.view.animation.PathInterpolator;
++
++/** Material 3 Expressive style switch (52x32dp track, 24dp thumb, springy feel). */
++public class M3Switch extends View {
++    public interface OnCheckedChangeListener {
++        void onCheckedChanged(M3Switch view, boolean isChecked);
++    }
++
++    private static final float TRACK_W_DP = 52f;
++    private static final float TRACK_H_DP = 32f;
++    private static final float THUMB_DP = 24f;
++    private static final float THUMB_OFF_DP = 16f;
++
++    private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final RectF mTrackRect = new RectF();
++    private final RectF mThumbRect = new RectF();
++    private final float mDensity;
++
++    private boolean mChecked;
++    private float mProgress; // 0 = off, 1 = on
++    private ValueAnimator mAnimator;
++    private OnCheckedChangeListener mListener;
++
++    private int mTrackOnColor;
++    private int mTrackOffColor;
++    private int mOutlineColor;
++    private int mThumbOnColor;
++    private int mThumbOffColor;
++
++    public M3Switch(Context context) {
++        this(context, null);
++    }
++
++    public M3Switch(Context context, AttributeSet attrs) {
++        super(context, attrs);
++        mDensity = getResources().getDisplayMetrics().density;
++        mTrackOnColor = context.getColor(R.color.pen_switch_track_on);
++        mTrackOffColor = context.getColor(R.color.pen_switch_track_off);
++        mOutlineColor = context.getColor(R.color.pen_switch_outline);
++        mThumbOnColor = context.getColor(R.color.pen_switch_thumb_on);
++        mThumbOffColor = context.getColor(R.color.pen_switch_thumb_off);
++        setClickable(true);
++        setFocusable(true);
++        setContentDescription(context.getString(R.string.always_show_title));
++    }
++
++    public void setOnCheckedChangeListener(OnCheckedChangeListener listener) {
++        mListener = listener;
++    }
++
++    public boolean isChecked() {
++        return mChecked;
++    }
++
++    /** Sets the state without notifying the listener. */
++    public void setChecked(boolean checked) {
++        if (mChecked == checked) return;
++        mChecked = checked;
++        if (mAnimator != null) mAnimator.cancel();
++        if (isLaidOut()) {
++            mAnimator = ValueAnimator.ofFloat(mProgress, checked ? 1f : 0f);
++            mAnimator.setDuration(220);
++            mAnimator.setInterpolator(new PathInterpolator(0.2f, 0f, 0f, 1f));
++            mAnimator.addUpdateListener(a -> {
++                mProgress = (float) a.getAnimatedValue();
++                invalidate();
++            });
++            mAnimator.start();
++        } else {
++            mProgress = checked ? 1f : 0f;
++            invalidate();
++        }
++    }
++
++    @Override
++    public boolean performClick() {
++        super.performClick();
++        setChecked(!mChecked);
++        if (mListener != null) mListener.onCheckedChanged(this, mChecked);
++        performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
++        return true;
++    }
++
++    @Override
++    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
++        setMeasuredDimension((int) dp(TRACK_W_DP), (int) dp(TRACK_H_DP));
++    }
++
++    @Override
++    protected void onDraw(Canvas canvas) {
++        float w = getWidth();
++        float h = getHeight();
++        float trackH = dp(TRACK_H_DP);
++        float trackW = Math.min(w, dp(TRACK_W_DP));
++        float left = (w - trackW) / 2f;
++        float top = (h - trackH) / 2f;
++        mTrackRect.set(left, top, left + trackW, top + trackH);
++
++        // Track color blend
++        int trackColor = blend(mTrackOffColor, mTrackOnColor, mProgress);
++        float radius = trackH / 2f;
++        mPaint.setStyle(Paint.Style.FILL);
++        mPaint.setColor(trackColor);
++        canvas.drawRoundRect(mTrackRect, radius, radius, mPaint);
++
++        if (mProgress < 1f) {
++            mPaint.setStyle(Paint.Style.STROKE);
++            mPaint.setStrokeWidth(dp(2f));
++            mPaint.setColor(mOutlineColor);
++            float inset = dp(1f);
++            mTrackRect.inset(inset, inset);
++            canvas.drawRoundRect(mTrackRect, radius - inset, radius - inset, mPaint);
++            mTrackRect.inset(-inset, -inset);
++        }
++
++        // Thumb
++        float thumbD = db(THUMB_OFF_DP, THUMB_DP, mProgress);
++        float thumbR = thumbD / 2f;
++        float offCx = left + trackH / 2f;
++        float onCx = left + trackW - trackH / 2f;
++        float cx = offCx + (onCx - offCx) * mProgress;
++        float cy = top + trackH / 2f;
++        mThumbRect.set(cx - thumbR, cy - thumbR, cx + thumbR, cy + thumbR);
++        mPaint.setStyle(Paint.Style.FILL);
++        mPaint.setColor(blend(mThumbOffColor, mThumbOnColor, mProgress));
++        canvas.drawOval(mThumbRect, mPaint);
++    }
++
++    private float dp(float v) {
++        return v * mDensity;
++    }
++
++    private float db(float from, float to, float t) {
++        return from + (to - from) * t;
++    }
++
++    private static int blend(int a, int b, float t) {
++        float it = 1f - t;
++        int alpha = Math.round(((a >>> 24) & 0xff) * it + ((b >>> 24) & 0xff) * t);
++        int red = Math.round(((a >> 16) & 0xff) * it + ((b >> 16) & 0xff) * t);
++        int green = Math.round(((a >> 8) & 0xff) * it + ((b >> 8) & 0xff) * t);
++        int blue = Math.round((a & 0xff) * it + (b & 0xff) * t);
++        return (alpha << 24) | (red << 16) | (green << 8) | blue;
++    }
++}
+diff --git a/packages/apps/PenSoc/src/com/android/pensoc/PenSocActivity.java b/packages/apps/PenSoc/src/com/android/pensoc/PenSocActivity.java
+new file mode 100644
+index 0000000..03b8ebc
+--- /dev/null
++++ b/packages/apps/PenSoc/src/com/android/pensoc/PenSocActivity.java
+@@ -0,0 +1,450 @@
++package com.android.pensoc;
++
++import android.app.Activity;
++import android.app.Dialog;
++import android.content.res.ColorStateList;
++import android.content.res.Configuration;
++import android.graphics.Color;
++import android.graphics.Insets;
++import android.graphics.Typeface;
++import android.graphics.drawable.ColorDrawable;
++import android.os.Bundle;
++import android.util.TypedValue;
++import android.view.Gravity;
++import android.view.View;
++import android.view.ViewGroup;
++import android.view.Window;
++import android.view.WindowInsets;
++import android.view.WindowInsetsController;
++import android.widget.ImageButton;
++import android.widget.ImageView;
++import android.widget.LinearLayout;
++import android.widget.ProgressBar;
++import android.widget.ScrollView;
++import android.widget.TextView;
++
++import java.util.ArrayList;
++import java.util.List;
++
++/**
++ * Stylus battery page, opened from Settings > Connected devices > Stylus.
++ * Styled with Material 3 Expressive shapes, typography and dynamic (Material You) colors.
++ */
++public class PenSocActivity extends Activity {
++    private static final Typeface BOLD = Typeface.create("sans-serif", Typeface.BOLD);
++    private static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
++    private static final Typeface REGULAR = Typeface.create("sans-serif", Typeface.NORMAL);
++
++    private TextView mSoc;
++    private TextView mStatusPill;
++    private ProgressBar mProgress;
++    private M3Switch mAlwaysShowSwitch;
++    private TextView mThresholdValue;
++
++    private int mTextColor;
++    private int mTextColorVariant;
++
++    @Override
++    protected void onCreate(Bundle savedInstanceState) {
++        super.onCreate(savedInstanceState);
++        applySystemBars();
++        mTextColor = color(R.color.pen_on_surface);
++        mTextColorVariant = color(R.color.pen_on_surface_variant);
++
++        ScrollView scroll = new ScrollView(this);
++        scroll.setBackgroundColor(color(R.color.pen_bg));
++        scroll.setFillViewport(true);
++
++        LinearLayout root = new LinearLayout(this);
++        root.setOrientation(LinearLayout.VERTICAL);
++        scroll.addView(root, new android.widget.FrameLayout.LayoutParams(
++                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
++        scroll.setOnApplyWindowInsetsListener((v, insets) -> {
++            Insets in = insets.getInsets(WindowInsets.Type.systemBars()
++                    | WindowInsets.Type.displayCutout());
++            root.setPadding(dp(20) + in.left, dp(10) + in.top, dp(20) + in.right,
++                    dp(24) + in.bottom);
++            return insets;
++        });
++        setContentView(scroll);
++
++        root.addView(buildHeader());
++        root.addView(buildHero(), marginLp(ViewGroup.LayoutParams.MATCH_PARENT,
++                ViewGroup.LayoutParams.WRAP_CONTENT, 20, 0, 0, 0));
++        root.addView(buildSectionTitle(R.string.section_prefs), marginLp(
++                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
++                26, 0, 0, 10));
++        root.addView(buildAlwaysShowRow());
++        root.addView(buildThresholdRow(), marginLp(ViewGroup.LayoutParams.MATCH_PARENT,
++                ViewGroup.LayoutParams.WRAP_CONTENT, 0, 12, 0, 0));
++        root.addView(buildHint(), marginLp(ViewGroup.LayoutParams.MATCH_PARENT,
++                ViewGroup.LayoutParams.WRAP_CONTENT, 16, 0, 0, 0));
++
++        refresh();
++    }
++
++    @Override
++    protected void onResume() {
++        super.onResume();
++        refresh();
++    }
++
++    // ---------------------------------------------------------------- header
++
++    private View buildHeader() {
++        LinearLayout header = new LinearLayout(this);
++        header.setOrientation(LinearLayout.HORIZONTAL);
++        header.setGravity(Gravity.CENTER_VERTICAL);
++
++        ImageButton back = new ImageButton(this);
++        back.setImageResource(R.drawable.ic_arrow_back);
++        back.setImageTintList(ColorStateList.valueOf(mTextColor));
++        back.setBackgroundResource(R.drawable.pen_icon_button);
++        back.setContentDescription(getString(R.string.back));
++        back.setPadding(dp(10), dp(10), dp(10), dp(10));
++        back.setOnClickListener(v -> finish());
++        header.addView(back, new LinearLayout.LayoutParams(dp(44), dp(44)));
++
++        TextView title = new TextView(this);
++        title.setText(R.string.app_name);
++        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26);
++        title.setTypeface(BOLD);
++        title.setTextColor(mTextColor);
++        title.setIncludeFontPadding(false);
++        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
++                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
++        tlp.leftMargin = dp(12);
++        header.addView(title, tlp);
++        return header;
++    }
++
++    // ---------------------------------------------------------------- hero
++
++    private View buildHero() {
++        LinearLayout hero = new LinearLayout(this);
++        hero.setOrientation(LinearLayout.VERTICAL);
++        hero.setGravity(Gravity.CENTER_HORIZONTAL);
++        hero.setBackgroundResource(R.drawable.pen_hero_bg);
++        hero.setPadding(dp(24), dp(26), dp(24), dp(26));
++
++        int onHero = color(R.color.pen_on_hero);
++
++        ImageView glyph = new ImageView(this);
++        glyph.setImageResource(R.drawable.ic_pen);
++        glyph.setImageTintList(ColorStateList.valueOf(onHero));
++        glyph.setBackgroundResource(R.drawable.pen_hero_icon_bg);
++        glyph.setPadding(dp(14), dp(14), dp(14), dp(14));
++        glyph.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
++        hero.addView(glyph, new LinearLayout.LayoutParams(dp(56), dp(56)));
++
++        TextView caption = new TextView(this);
++        caption.setText(R.string.hero_caption);
++        caption.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
++        caption.setTypeface(MEDIUM);
++        caption.setTextColor(onHero);
++        caption.setAlpha(0.85f);
++        caption.setLetterSpacing(0.02f);
++        caption.setIncludeFontPadding(false);
++        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
++                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
++        clp.topMargin = dp(12);
++        hero.addView(caption, clp);
++
++        mSoc = new TextView(this);
++        mSoc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 84);
++        mSoc.setTypeface(BOLD);
++        mSoc.setTextColor(onHero);
++        mSoc.setGravity(Gravity.CENTER);
++        mSoc.setIncludeFontPadding(false);
++        mSoc.setLetterSpacing(-0.02f);
++        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
++                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
++        slp.topMargin = dp(4);
++        hero.addView(mSoc, slp);
++
++        mStatusPill = new TextView(this);
++        mStatusPill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
++        mStatusPill.setTypeface(MEDIUM);
++        mStatusPill.setTextColor(color(R.color.pen_on_pill));
++        mStatusPill.setBackgroundResource(R.drawable.pen_pill);
++        mStatusPill.setPadding(dp(16), dp(6), dp(16), dp(6));
++        mStatusPill.setIncludeFontPadding(false);
++        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
++                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
++        plp.topMargin = dp(10);
++        hero.addView(mStatusPill, plp);
++
++        mProgress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
++        mProgress.setProgressDrawable(getDrawable(R.drawable.pen_progress));
++        mProgress.setMax(100);
++        LinearLayout.LayoutParams prlp = new LinearLayout.LayoutParams(
++                ViewGroup.LayoutParams.MATCH_PARENT, dp(8));
++        prlp.topMargin = dp(20);
++        hero.addView(mProgress, prlp);
++
++        return hero;
++    }
++
++    // ---------------------------------------------------------------- settings rows
++
++    private View buildSectionTitle(int res) {
++        TextView tv = new TextView(this);
++        tv.setText(res);
++        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
++        tv.setTypeface(MEDIUM);
++        tv.setTextColor(mTextColorVariant);
++        tv.setLetterSpacing(0.08f);
++        tv.setPadding(dp(6), 0, 0, 0);
++        return tv;
++    }
++
++    private LinearLayout newCard() {
++        LinearLayout card = new LinearLayout(this);
++        card.setOrientation(LinearLayout.HORIZONTAL);
++        card.setGravity(Gravity.CENTER_VERTICAL);
++        card.setBackgroundResource(R.drawable.pen_card_ripple);
++        card.setPadding(dp(20), dp(18), dp(20), dp(18));
++        return card;
++    }
++
++    private LinearLayout newRowTexts(int titleRes, int summaryRes) {
++        LinearLayout texts = new LinearLayout(this);
++        texts.setOrientation(LinearLayout.VERTICAL);
++
++        TextView title = new TextView(this);
++        title.setText(titleRes);
++        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
++        title.setTypeface(MEDIUM);
++        title.setTextColor(mTextColor);
++        title.setIncludeFontPadding(false);
++        texts.addView(title);
++
++        TextView summary = new TextView(this);
++        summary.setText(summaryRes);
++        summary.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
++        summary.setTypeface(REGULAR);
++        summary.setTextColor(mTextColorVariant);
++        summary.setLineSpacing(0f, 1.15f);
++        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
++                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
++        lp.topMargin = dp(4);
++        texts.addView(summary, lp);
++        return texts;
++    }
++
++    private View buildAlwaysShowRow() {
++        LinearLayout card = newCard();
++        card.addView(newRowTexts(R.string.always_show_title, R.string.always_show_summary),
++                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
++
++        mAlwaysShowSwitch = new M3Switch(this);
++        mAlwaysShowSwitch.setOnCheckedChangeListener((view, checked) -> {
++            PenSocPrefs.setAlwaysShow(this, checked);
++            PenSocUi.onSettingsChanged(this);
++        });
++        LinearLayout.LayoutParams swlp = new LinearLayout.LayoutParams(
++                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
++        swlp.leftMargin = dp(16);
++        card.addView(mAlwaysShowSwitch, swlp);
++
++        card.setOnClickListener(v -> mAlwaysShowSwitch.performClick());
++        return card;
++    }
++
++    private View buildThresholdRow() {
++        LinearLayout card = newCard();
++
++        card.addView(newRowTexts(R.string.threshold_title, R.string.threshold_summary),
++                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
++
++        mThresholdValue = new TextView(this);
++        mThresholdValue.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
++        mThresholdValue.setTypeface(BOLD);
++        mThresholdValue.setTextColor(color(R.color.pen_on_pill));
++        mThresholdValue.setBackgroundResource(R.drawable.pen_pill);
++        mThresholdValue.setPadding(dp(14), dp(6), dp(14), dp(6));
++        mThresholdValue.setIncludeFontPadding(false);
++        mThresholdValue.setGravity(Gravity.CENTER);
++        LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(
++                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
++        vlp.leftMargin = dp(12);
++        card.addView(mThresholdValue, vlp);
++
++        ImageView chevron = new ImageView(this);
++        chevron.setImageResource(R.drawable.ic_chevron);
++        chevron.setImageTintList(ColorStateList.valueOf(mTextColorVariant));
++        chevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
++        LinearLayout.LayoutParams chlp = new LinearLayout.LayoutParams(dp(24), dp(24));
++        chlp.leftMargin = dp(4);
++        card.addView(chevron, chlp);
++
++        card.setOnClickListener(v -> showThresholdDialog());
++        return card;
++    }
++
++    private View buildHint() {
++        TextView hint = new TextView(this);
++        hint.setText(R.string.page_hint);
++        hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
++        hint.setTypeface(REGULAR);
++        hint.setTextColor(mTextColorVariant);
++        hint.setGravity(Gravity.CENTER);
++        hint.setLineSpacing(0f, 1.2f);
++        return hint;
++    }
++
++    // ---------------------------------------------------------------- threshold dialog
++
++    private void showThresholdDialog() {
++        final Dialog dialog = new Dialog(this, R.style.PenSocDialogTheme);
++        LinearLayout panel = new LinearLayout(this);
++        panel.setOrientation(LinearLayout.VERTICAL);
++        panel.setBackgroundResource(R.drawable.pen_dialog_bg);
++        panel.setPadding(dp(24), dp(24), dp(24), dp(20));
++
++        TextView title = new TextView(this);
++        title.setText(R.string.threshold_dialog_title);
++        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
++        title.setTypeface(BOLD);
++        title.setTextColor(mTextColor);
++        title.setIncludeFontPadding(false);
++        panel.addView(title);
++
++        TextView summary = new TextView(this);
++        summary.setText(R.string.threshold_dialog_summary);
++        summary.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
++        summary.setTypeface(REGULAR);
++        summary.setTextColor(mTextColorVariant);
++        summary.setLineSpacing(0f, 1.15f);
++        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
++                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
++        slp.topMargin = dp(6);
++        panel.addView(summary, slp);
++
++        LinearLayout options = new LinearLayout(this);
++        options.setOrientation(LinearLayout.VERTICAL);
++        LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(
++                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
++        olp.topMargin = dp(16);
++        panel.addView(options, olp);
++
++        final int current = PenSocPrefs.getLowThreshold(this);
++        final List<LinearLayout> rows = new ArrayList<>();
++        final List<ImageView> radios = new ArrayList<>();
++        final int onColor = color(R.color.pen_on_option_selected);
++        final int offColor = mTextColor;
++
++        for (int option : PenSocPrefs.THRESHOLD_OPTIONS) {
++            final int value = option;
++            LinearLayout row = new LinearLayout(this);
++            row.setOrientation(LinearLayout.HORIZONTAL);
++            row.setGravity(Gravity.CENTER_VERTICAL);
++            row.setBackgroundResource(R.drawable.pen_option_bg);
++            row.setPadding(dp(18), 0, dp(18), 0);
++            row.setClickable(true);
++
++            TextView label = new TextView(this);
++            label.setText(value + "%");
++            label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
++            label.setTypeface(MEDIUM);
++            label.setIncludeFontPadding(false);
++            rows.add(row);
++            row.addView(label, new LinearLayout.LayoutParams(
++                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
++
++            ImageView radio = new ImageView(this);
++            radio.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
++            radios.add(radio);
++            row.addView(radio, new LinearLayout.LayoutParams(dp(24), dp(24)));
++
++            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
++                    ViewGroup.LayoutParams.MATCH_PARENT, dp(56));
++            if (options.getChildCount() > 0) rlp.topMargin = dp(6);
++            options.addView(row, rlp);
++
++            row.setOnClickListener(v -> {
++                for (int i = 0; i < rows.size(); i++) {
++                    boolean sel = PenSocPrefs.THRESHOLD_OPTIONS[i] == value;
++                    rows.get(i).setSelected(sel);
++                    radios.get(i).setImageResource(sel ? R.drawable.pen_radio_on : R.drawable.pen_radio_off);
++                    ((TextView) rows.get(i).getChildAt(0)).setTextColor(sel ? onColor : offColor);
++                }
++                if (value != current) {
++                    PenSocPrefs.setLowThreshold(this, value);
++                    PenSocUi.onSettingsChanged(this);
++                }
++                refresh();
++                dialog.dismiss();
++            });
++        }
++
++        // initial selection state
++        for (int i = 0; i < rows.size(); i++) {
++            boolean sel = PenSocPrefs.THRESHOLD_OPTIONS[i] == current;
++            rows.get(i).setSelected(sel);
++            radios.get(i).setImageResource(sel ? R.drawable.pen_radio_on : R.drawable.pen_radio_off);
++            ((TextView) rows.get(i).getChildAt(0)).setTextColor(sel ? onColor : offColor);
++        }
++
++        dialog.setContentView(panel);
++        dialog.setCanceledOnTouchOutside(true);
++        dialog.show();
++        Window window = dialog.getWindow();
++        if (window != null) {
++            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
++            window.setLayout(dp(420), ViewGroup.LayoutParams.WRAP_CONTENT);
++            window.setGravity(Gravity.CENTER);
++        }
++    }
++
++    // ---------------------------------------------------------------- state
++
++    private void refresh() {
++        PenSocState st = PenSocState.read();
++        mSoc.setText(st.isValid() ? (st.soc + "%") : "--");
++        mProgress.setProgress(st.isValid() ? Math.max(0, Math.min(100, st.soc)) : 0);
++        String status;
++        if (st.charging) {
++            status = getString(R.string.status_charging);
++        } else if (st.present) {
++            status = getString(R.string.status_attached);
++        } else if (st.isValid()) {
++            status = getString(R.string.status_idle);
++        } else {
++            status = getString(R.string.status_unknown);
++        }
++        mStatusPill.setText(status);
++        mAlwaysShowSwitch.setChecked(PenSocPrefs.isAlwaysShow(this));
++        mThresholdValue.setText(PenSocPrefs.getLowThreshold(this) + "%");
++    }
++
++    private void applySystemBars() {
++        boolean night = (getResources().getConfiguration().uiMode
++                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
++        WindowInsetsController controller = getWindow().getInsetsController();
++        if (controller == null) return;
++        int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
++                | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
++        controller.setSystemBarsAppearance(night ? 0 : mask, mask);
++    }
++
++    // ---------------------------------------------------------------- helpers
++
++    private int color(int res) {
++        return getColor(res);
++    }
++
++    private int dp(int value) {
++        return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value,
++                getResources().getDisplayMetrics()));
++    }
++
++    private LinearLayout.LayoutParams marginLp(int w, int h, int left, int top, int right, int bottom) {
++        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(w, h);
++        lp.leftMargin = dp(left);
++        lp.topMargin = dp(top);
++        lp.rightMargin = dp(right);
++        lp.bottomMargin = dp(bottom);
++        return lp;
++    }
++}
+diff --git a/packages/apps/PenSoc/src/com/android/pensoc/PenSocApp.java b/packages/apps/PenSoc/src/com/android/pensoc/PenSocApp.java
+new file mode 100644
+index 0000000..4f3ff67
+--- /dev/null
++++ b/packages/apps/PenSoc/src/com/android/pensoc/PenSocApp.java
+@@ -0,0 +1,51 @@
++package com.android.pensoc;
++
++import android.app.Application;
++import android.content.Context;
++
++/** Persistent system app that mirrors the stylus battery state to UI surfaces. */
++public class PenSocApp extends Application {
++    private static final String TAG = "PenSoc";
++    private static final long POLL_MS = 3000;
++
++    private static volatile Context sAppCtx;
++    private static volatile boolean sStarted;
++
++    @Override
++    public void onCreate() {
++        super.onCreate();
++        init(getApplicationContext());
++    }
++
++    public static synchronized void ensureStarted(Context context) {
++        init(context.getApplicationContext());
++    }
++
++    private static synchronized void init(Context appCtx) {
++        if (sStarted) return;
++        sStarted = true;
++        sAppCtx = appCtx;
++        Thread t = new Thread(() -> {
++            PenSocState last = null;
++            while (true) {
++                PenSocState st = PenSocState.read();
++                if (last == null || !st.sameAs(last)) {
++                    last = st;
++                    try {
++                        PenSocUi.onStateChanged(sAppCtx, st);
++                    } catch (Throwable e) {
++                        android.util.Log.w(TAG, "onStateChanged failed", e);
++                    }
++                }
++                try {
++                    Thread.sleep(POLL_MS);
++                } catch (InterruptedException e) {
++                    // ignore
++                }
++            }
++        }, "pen-soc-poller");
++        t.setDaemon(true);
++        t.start();
++
++    }
++}
+diff --git a/packages/apps/PenSoc/src/com/android/pensoc/PenSocBootReceiver.java b/packages/apps/PenSoc/src/com/android/pensoc/PenSocBootReceiver.java
+new file mode 100644
+index 0000000..a9ce0cc
+--- /dev/null
++++ b/packages/apps/PenSoc/src/com/android/pensoc/PenSocBootReceiver.java
+@@ -0,0 +1,12 @@
++package com.android.pensoc;
++
++import android.content.BroadcastReceiver;
++import android.content.Context;
++import android.content.Intent;
++
++public class PenSocBootReceiver extends BroadcastReceiver {
++    @Override
++    public void onReceive(Context context, Intent intent) {
++        PenSocApp.ensureStarted(context);
++    }
++}
+diff --git a/packages/apps/PenSoc/src/com/android/pensoc/PenSocPrefs.java b/packages/apps/PenSoc/src/com/android/pensoc/PenSocPrefs.java
+new file mode 100644
+index 0000000..31a005b
+--- /dev/null
++++ b/packages/apps/PenSoc/src/com/android/pensoc/PenSocPrefs.java
+@@ -0,0 +1,61 @@
++package com.android.pensoc;
++
++import android.content.Context;
++import android.provider.Settings;
++
++/** User preferences for the stylus battery UI, stored in Settings.System. */
++public final class PenSocPrefs {
++    /** 1 = always show the status bar battery indicator; 0 = only while the tip touches the screen. */
++    public static final String KEY_ALWAYS_SHOW = "pen_always_show_battery";
++    /** Low battery alert threshold in percent (one of THRESHOLD_OPTIONS). */
++    public static final String KEY_LOW_THRESHOLD = "pen_low_battery_threshold";
++
++    public static final int DEFAULT_ALWAYS_SHOW = 1;
++    public static final int DEFAULT_LOW_THRESHOLD = 15;
++    public static final int[] THRESHOLD_OPTIONS = {5, 10, 15, 20};
++
++    private PenSocPrefs() {}
++
++    static boolean isValidThreshold(int value) {
++        for (int option : THRESHOLD_OPTIONS) {
++            if (option == value) return true;
++        }
++        return false;
++    }
++
++    public static boolean isAlwaysShow(Context context) {
++        try {
++            return Settings.System.getInt(context.getContentResolver(), KEY_ALWAYS_SHOW,
++                    DEFAULT_ALWAYS_SHOW) != 0;
++        } catch (Throwable t) {
++            return DEFAULT_ALWAYS_SHOW != 0;
++        }
++    }
++
++    public static void setAlwaysShow(Context context, boolean on) {
++        try {
++            Settings.System.putInt(context.getContentResolver(), KEY_ALWAYS_SHOW, on ? 1 : 0);
++        } catch (Throwable t) {
++            android.util.Log.w("PenSoc", "setAlwaysShow failed", t);
++        }
++    }
++
++    public static int getLowThreshold(Context context) {
++        try {
++            int value = Settings.System.getInt(context.getContentResolver(), KEY_LOW_THRESHOLD,
++                    DEFAULT_LOW_THRESHOLD);
++            return isValidThreshold(value) ? value : DEFAULT_LOW_THRESHOLD;
++        } catch (Throwable t) {
++            return DEFAULT_LOW_THRESHOLD;
++        }
++    }
++
++    public static void setLowThreshold(Context context, int value) {
++        if (!isValidThreshold(value)) return;
++        try {
++            Settings.System.putInt(context.getContentResolver(), KEY_LOW_THRESHOLD, value);
++        } catch (Throwable t) {
++            android.util.Log.w("PenSoc", "setLowThreshold failed", t);
++        }
++    }
++}
+diff --git a/packages/apps/PenSoc/src/com/android/pensoc/PenSocState.java b/packages/apps/PenSoc/src/com/android/pensoc/PenSocState.java
+new file mode 100644
+index 0000000..8b8b4fb
+--- /dev/null
++++ b/packages/apps/PenSoc/src/com/android/pensoc/PenSocState.java
+@@ -0,0 +1,56 @@
++package com.android.pensoc;
++
++import android.os.SystemClock;
++import android.os.SystemProperties;
++
++/** Snapshot of the stylus state published by the pen-soc daemon. */
++public final class PenSocState {
++    /** 0..100, or -1 when unknown. */
++    public final int soc;
++    /** Pen attached to the magnetic charger. */
++    public final boolean present;
++    /** Reverse wireless charging active. */
++    public final boolean charging;
++    public final long updatedAt;
++
++    public PenSocState(int soc, boolean present, boolean charging) {
++        this.soc = soc;
++        this.present = present;
++        this.charging = charging;
++        this.updatedAt = SystemClock.uptimeMillis();
++    }
++
++    public boolean isValid() {
++        return soc >= 0 && soc <= 100;
++    }
++
++    public boolean isLow(int threshold) {
++        return isValid() && soc <= threshold;
++    }
++
++    public boolean sameAs(PenSocState o) {
++        return o != null && o.soc == soc && o.present == present && o.charging == charging;
++    }
++
++    public static PenSocState read() {
++        int soc = -1;
++        boolean present = false;
++        boolean charging = false;
++        try {
++            String s = SystemProperties.get("persist.sys.pen_soc", "-1");
++            if (s != null) {
++                try {
++                    soc = Integer.parseInt(s.trim());
++                } catch (NumberFormatException e) {
++                    soc = -1;
++                }
++            }
++            if (soc < 0 || soc > 100) soc = -1;
++            present = "1".equals(SystemProperties.get("persist.sys.pen_present", "0"));
++            charging = "1".equals(SystemProperties.get("persist.sys.pen_charging", "0"));
++        } catch (Throwable t) {
++            // Property service not ready yet; treat as unknown.
++        }
++        return new PenSocState(soc, present, charging);
++    }
++}
+diff --git a/packages/apps/PenSoc/src/com/android/pensoc/PenSocTileService.java b/packages/apps/PenSoc/src/com/android/pensoc/PenSocTileService.java
+new file mode 100644
+index 0000000..232f9c6
+--- /dev/null
++++ b/packages/apps/PenSoc/src/com/android/pensoc/PenSocTileService.java
+@@ -0,0 +1,40 @@
++package com.android.pensoc;
++
++import android.app.PendingIntent;
++import android.content.Intent;
++import android.service.quicksettings.Tile;
++import android.service.quicksettings.TileService;
++
++public class PenSocTileService extends TileService {
++    @Override
++    public void onStartListening() {
++        super.onStartListening();
++        PenSocState st = PenSocState.read();
++        Tile t = getQsTile();
++        if (t == null) return;
++        t.setLabel(getString(R.string.tile_label));
++        String sub;
++        if (st.isValid()) {
++            sub = st.soc + "%";
++            if (st.charging) {
++                sub += " · " + getString(R.string.status_charging);
++            } else if (st.present) {
++                sub += " · " + getString(R.string.status_attached);
++            }
++        } else {
++            sub = getString(R.string.status_unknown);
++        }
++        t.setSubtitle(sub);
++        t.setState((st.charging || st.present) ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE);
++        t.updateTile();
++    }
++
++    @Override
++    public void onClick() {
++        super.onClick();
++        Intent i = new Intent(this, PenSocActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
++        PendingIntent pi = PendingIntent.getActivity(this, 0, i,
++                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
++        startActivityAndCollapse(pi);
++    }
++}
+diff --git a/packages/apps/PenSoc/src/com/android/pensoc/PenSocUi.java b/packages/apps/PenSoc/src/com/android/pensoc/PenSocUi.java
+new file mode 100644
+index 0000000..1950fc1
+--- /dev/null
++++ b/packages/apps/PenSoc/src/com/android/pensoc/PenSocUi.java
+@@ -0,0 +1,115 @@
++package com.android.pensoc;
++
++import android.app.Notification;
++import android.app.NotificationChannel;
++import android.app.NotificationManager;
++import android.app.PendingIntent;
++import android.content.Context;
++import android.content.Intent;
++
++/** Fans the stylus state out to notifications, widget, QS tile and SystemUI. */
++public final class PenSocUi {
++    public static final String ACTION_PEN_STATE_CHANGED = "com.android.pensoc.action.PEN_STATE_CHANGED";
++    public static final String EXTRA_SOC = "soc";
++    public static final String EXTRA_PRESENT = "present";
++    public static final String EXTRA_CHARGING = "charging";
++
++    private static final String CHANNEL_ID = "pen_soc";
++    private static final int NOTIF_LOW = 1;
++    private static final int NOTIF_CHARGING = 2;
++
++    private PenSocUi() {}
++
++    public static void onStateChanged(Context context, PenSocState st) {
++        broadcastState(context, st);
++        PenSocWidgetProvider.updateAll(context, st);
++        updateNotifications(context, st);
++    }
++
++    /** Called when a preference changed (threshold / always-show): refresh UI + notifications. */
++    public static void onSettingsChanged(Context context) {
++        PenSocState st = PenSocState.read();
++        broadcastState(context, st);
++        PenSocWidgetProvider.updateAll(context, st);
++        updateNotifications(context, st);
++    }
++
++    public static void broadcastState(Context context, PenSocState st) {
++        Intent i = new Intent(ACTION_PEN_STATE_CHANGED)
++                .putExtra(EXTRA_SOC, st.soc)
++                .putExtra(EXTRA_PRESENT, st.present)
++                .putExtra(EXTRA_CHARGING, st.charging)
++                .setPackage("com.android.systemui");
++        try {
++            context.sendBroadcast(i);
++        } catch (Throwable e) {
++            android.util.Log.w("PenSoc", "broadcast failed", e);
++        }
++    }
++
++    private static NotificationManager nm(Context c) {
++        return c.getSystemService(NotificationManager.class);
++    }
++
++    private static void ensureChannel(Context c) {
++        NotificationManager m = nm(c);
++        if (m == null) return;
++        if (m.getNotificationChannel(CHANNEL_ID) != null) return;
++        NotificationChannel ch = new NotificationChannel(CHANNEL_ID,
++                c.getString(R.string.notif_channel), NotificationManager.IMPORTANCE_LOW);
++        ch.setDescription(c.getString(R.string.notif_channel_desc));
++        ch.setShowBadge(false);
++        m.createNotificationChannel(ch);
++    }
++
++    private static PendingIntent contentIntent(Context c) {
++        Intent i = new Intent(c, PenSocActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
++        return PendingIntent.getActivity(c, 0, i,
++                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
++    }
++
++    private static void updateNotifications(Context c, PenSocState st) {
++        NotificationManager m = nm(c);
++        if (m == null) return;
++        ensureChannel(c);
++        final int threshold = PenSocPrefs.getLowThreshold(c);
++        final int progress = st.isValid() ? st.soc : 0;
++
++        if (st.isLow(threshold)) {
++            Notification n = new Notification.Builder(c, CHANNEL_ID)
++                    .setSmallIcon(R.drawable.ic_pen)
++                    .setContentTitle(c.getString(R.string.notif_low_title))
++                    .setContentText(c.getString(R.string.notif_low_text, st.soc))
++                    .setContentIntent(contentIntent(c))
++                    .setProgress(100, progress, false)
++                    .setAutoCancel(true)
++                    .setCategory(Notification.CATEGORY_STATUS)
++                    .setVisibility(Notification.VISIBILITY_PUBLIC)
++                    .build();
++            m.notify(NOTIF_LOW, n);
++        } else {
++            m.cancel(NOTIF_LOW);
++        }
++
++        if (st.present || st.charging) {
++            String title = st.charging ? c.getString(R.string.notif_charging_title)
++                    : c.getString(R.string.notif_present_title);
++            String text = st.isValid() ? c.getString(R.string.notif_charging_text, st.soc)
++                    : c.getString(R.string.notif_charging_text_unknown);
++            Notification n = new Notification.Builder(c, CHANNEL_ID)
++                    .setSmallIcon(R.drawable.ic_pen)
++                    .setContentTitle(title)
++                    .setContentText(text)
++                    .setContentIntent(contentIntent(c))
++                    .setProgress(100, progress, false)
++                    .setOngoing(true)
++                    .setOnlyAlertOnce(true)
++                    .setCategory(Notification.CATEGORY_STATUS)
++                    .setVisibility(Notification.VISIBILITY_PUBLIC)
++                    .build();
++            m.notify(NOTIF_CHARGING, n);
++        } else {
++            m.cancel(NOTIF_CHARGING);
++        }
++    }
++}
+diff --git a/packages/apps/PenSoc/src/com/android/pensoc/PenSocWidgetProvider.java b/packages/apps/PenSoc/src/com/android/pensoc/PenSocWidgetProvider.java
+new file mode 100644
+index 0000000..0ba35ab
+--- /dev/null
++++ b/packages/apps/PenSoc/src/com/android/pensoc/PenSocWidgetProvider.java
+@@ -0,0 +1,81 @@
++package com.android.pensoc;
++
++import android.app.PendingIntent;
++import android.appwidget.AppWidgetManager;
++import android.appwidget.AppWidgetProvider;
++import android.content.ComponentName;
++import android.content.Context;
++import android.content.Intent;
++import android.os.Bundle;
++import android.widget.RemoteViews;
++
++public class PenSocWidgetProvider extends AppWidgetProvider {
++    private static final int COMPACT_MIN_WIDTH_DP = 110;
++    private static final int COMPACT_MIN_HEIGHT_DP = 60;
++
++    @Override
++    public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
++        PenSocState st = PenSocState.read();
++        for (int id : appWidgetIds) {
++            Bundle options = appWidgetManager.getAppWidgetOptions(id);
++            appWidgetManager.updateAppWidget(id, buildViews(context, st, isCompact(options)));
++        }
++    }
++
++    @Override
++    public void onAppWidgetOptionsChanged(Context context, AppWidgetManager appWidgetManager,
++            int appWidgetId, Bundle newOptions) {
++        PenSocState st = PenSocState.read();
++        appWidgetManager.updateAppWidget(appWidgetId,
++                buildViews(context, st, isCompact(newOptions)));
++    }
++
++    public static void updateAll(Context context, PenSocState st) {
++        AppWidgetManager mgr = AppWidgetManager.getInstance(context);
++        if (mgr == null) return;
++        int[] ids = mgr.getAppWidgetIds(new ComponentName(context, PenSocWidgetProvider.class));
++        if (ids == null || ids.length == 0) return;
++        for (int id : ids) {
++            mgr.updateAppWidget(id, buildViews(context, st, isCompact(mgr.getAppWidgetOptions(id))));
++        }
++    }
++
++    private static boolean isCompact(Bundle options) {
++        if (options == null) return false;
++        int minW = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
++        int minH = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0);
++        return (minW > 0 && minW < COMPACT_MIN_WIDTH_DP) || (minH > 0 && minH < COMPACT_MIN_HEIGHT_DP);
++    }
++
++    private static RemoteViews buildViews(Context context, PenSocState st, boolean compact) {
++        int layout = compact ? R.layout.widget_pen_small : R.layout.widget_pen;
++        RemoteViews v = new RemoteViews(context.getPackageName(), layout);
++
++        v.setTextViewText(R.id.widget_soc, st.isValid() ? (st.soc + "%") : "--");
++        boolean active = st.charging || st.present;
++        v.setImageViewResource(R.id.widget_icon,
++                active ? R.drawable.ic_pen_charge : R.drawable.ic_pen);
++
++        if (!compact) {
++            String status;
++            if (st.charging) {
++                status = context.getString(R.string.status_charging);
++            } else if (st.present) {
++                status = context.getString(R.string.status_attached);
++            } else if (st.isValid()) {
++                status = context.getString(R.string.status_idle);
++            } else {
++                status = context.getString(R.string.status_unknown);
++            }
++            v.setTextViewText(R.id.widget_status, status);
++            v.setProgressBar(R.id.widget_progress, 100,
++                    st.isValid() ? Math.max(0, Math.min(100, st.soc)) : 0, false);
++        }
++
++        Intent i = new Intent(context, PenSocActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
++        PendingIntent pi = PendingIntent.getActivity(context, 0, i,
++                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
++        v.setOnClickPendingIntent(R.id.widget_root, pi);
++        return v;
++    }
++}
