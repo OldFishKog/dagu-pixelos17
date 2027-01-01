@@ -1,5 +1,7 @@
 # PixelOS 17 QPR2 (custom_dagu) 最终修复补丁快照
 
+> 从零重建的完整步骤见 [`../REBUILD.md`](../REBUILD.md)（`scripts/apply-patches.sh` 会自动应用本目录补丁）。
+
 时间：2026-12-29 10:45
 状态：**PixelOS 可正常启动**（`sys.boot_completed=1`，Setup Wizard 显示，无 crash）。
 所有临时调试 hack 已回退；以下补丁为最终保留内容。

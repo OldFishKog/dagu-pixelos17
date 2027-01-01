@@ -56,6 +56,7 @@
 dagu-pixelos17/
 ├── README.md                  ← 本文件
 ├── FLASH.md                   ← 刷机教程（含必须的 format userdata）
+├── REBUILD.md                 ← 从 GitHub 重新编译教程（源码快照 / 补丁 / blob / 构建 / 打包 / 验证）
 ├── SUMMARY.md                 ← 修复总结与验证记录
 ├── FBE-DEBUG-NOTES.md         ← 完整诊断报告（根因、证据、调试历程）
 ├── SHA256SUMS                 ← 最终镜像校验值
@@ -166,9 +167,11 @@ adb 等价：`adb shell settings put global override_desktop_experience_features
 ## 快速开始
 
 > 📖 **线刷教程**：[TUTORIAL.md](TUTORIAL.md)（含网盘文件说明、打开 IMG、一键脚本、手动命令、FAQ、桌面模式开关）
+>
+> 🛠️ **重新编译**：[REBUILD.md](REBUILD.md)（从 GitHub 重建源码树（固定 1239 项目快照）→ 补丁 → 专有 blob → 构建 → 打包 → 验证）
 
 
-### 从 GitHub 重新编译的完整步骤
+### 从 GitHub 重新编译的完整步骤（独立完整版见 [REBUILD.md](REBUILD.md)）
 
 **仓库构成（都在 GitHub）**
 
